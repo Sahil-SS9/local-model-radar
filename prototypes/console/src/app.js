@@ -357,17 +357,28 @@
     return `<div><h3><span>${title}</span><span class="num">${fmt(total)}</span></h3>${entries.map(([k, l, n, c]) => `<div class="hbar" role="button" tabindex="0" data-f="${key}" data-v="${esc(k)}" aria-pressed="${S.vf[key] === k}"><span class="nm" title="${esc(l)}">${esc(l)}</span><svg data-frac="${n / Math.max(1, total)}" data-col="${c || colour}"></svg><span class="n">${fmt(n)}</span></div>`).join("")}</div>`;
   }
   function variantsView(root) {
-    const V = typedVariants(); const by = (fn) => { const m = {}; V.forEach((v) => { const k = fn(v); m[k] = (m[k] || 0) + 1; }); return m; };
-    const gcount = by((v) => v.group);
-    const topGroups = D.groups.filter((g) => gcount[g.key]).sort((a, b) => gcount[b.key] - gcount[a.key]).slice(0, 6)
-      .map((g) => [g.key, g.label + (g.slot ? ` · ${SLOTNAME[g.slot].split("(")[0].trim()}` : ""), gcount[g.key], g.slot ? css("--st-current") : css("--accent-2")]);
-    const rel = by((v) => v.relation), verd = by((v) => v.verdict), fm = {}; V.forEach((v) => v.formats.forEach((f) => fm[f] = (fm[f] || 0) + 1));
-    const page = h(`<div class="page p-variants"><section class="panel glance">
-      ${glanceCol(`Top base models (${Math.min(6, Object.keys(gcount).length)} of ${Object.keys(gcount).length})`, topGroups, V.length, "base")}
-      ${glanceCol("Kind of upload", Object.entries(rel).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, REL[k] || k, n, css("--accent")]), V.length, "type")}
-      ${glanceCol("By verdict", [["test", "Worth testing", verd.test || 0, css("--st-test")], ["watch", "Watching", verd.watch || 0, css("--st-watch")], ["ignore", "Ignored", verd.ignore || 0, css("--st-ignore")]], V.length, "verdict")}
-      ${glanceCol("Top formats", Object.entries(fm).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => [k, k.toUpperCase(), n, css("--accent-2")]), V.length, "format")}
-      </section><section class="panel listcard"><div class="toolbar"><label class="search">${ICON.search}<input id="vq" placeholder="Search name or author" value="${esc(S.vf.q)}"></label>
+    const V = typedVariants();
+    // faceted: the rows that pass every filter except `skip`, so each panel still lets you switch within it
+    const passes = (v, skip) => (!S.vf.q || v.id.toLowerCase().includes(S.vf.q.toLowerCase())) && (skip === "base" || !S.vf.base || v.group === S.vf.base)
+      && (skip === "type" || !S.vf.type || v.relation === S.vf.type) && (skip === "verdict" || !S.vf.verdict || v.verdict === S.vf.verdict)
+      && (skip === "format" || !S.vf.format || v.formats.includes(S.vf.format)) && (!S.vf.hideLow || v.verdict !== "ignore");
+    const facet = (skip) => V.filter((v) => passes(v, skip));
+    const by = (list, fn) => { const m = {}; list.forEach((v) => { const k = fn(v); m[k] = (m[k] || 0) + 1; }); return m; };
+    const glance = () => {
+      const GB = facet("base"), GT = facet("type"), GV = facet("verdict"), GF = facet("format");
+      const gcount = by(GB, (v) => v.group), rel = by(GT, (v) => v.relation), verd = by(GV, (v) => v.verdict), fm = {};
+      GF.forEach((v) => v.formats.forEach((f) => fm[f] = (fm[f] || 0) + 1));
+      const topGroups = D.groups.filter((g) => gcount[g.key]).sort((a, b) => gcount[b.key] - gcount[a.key]).slice(0, 6)
+        .map((g) => [g.key, g.label + (g.slot ? ` · ${SLOTNAME[g.slot].split("(")[0].trim()}` : ""), gcount[g.key], g.slot ? css("--st-current") : css("--accent-2")]);
+      return { gcount, rel, verd, html: `${glanceCol(`Top base models (${Math.min(6, Object.keys(gcount).length)} of ${Object.keys(gcount).length})`, topGroups, GB.length, "base")}
+      ${glanceCol("Kind of upload", Object.entries(rel).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, REL[k] || k, n, css("--accent")]), GT.length, "type")}
+      ${glanceCol("By verdict", [["test", "Worth testing", verd.test || 0, css("--st-test")], ["watch", "Watching", verd.watch || 0, css("--st-watch")], ["ignore", "Ignored", verd.ignore || 0, css("--st-ignore")]], GV.length, "verdict")}
+      ${glanceCol("Top formats", Object.entries(fm).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => [k, k.toUpperCase(), n, css("--accent-2")]), GF.length, "format")}` };
+    };
+    const first = glance(), gcount = first.gcount, rel = first.rel, verd = first.verd;
+    const page = h(`<div class="page p-variants"><section class="panel glance" id="vglance">
+      ${first.html}
+      </section><section class="panel listcard"><div class="toolbar"><label class="search">${ICON.search}<input id="vq" placeholder="Search name or author" spellcheck="false" autocomplete="off" value="${esc(S.vf.q)}"></label>
       <select class="dd" id="vbase" aria-label="Base model"><option value="">Every base model (${Object.keys(gcount).length})</option>${D.groups.filter((g) => gcount[g.key]).map((g) => `<option value="${g.key}" ${S.vf.base === g.key ? "selected" : ""}>${esc(g.label)} (${gcount[g.key]})</option>`).join("")}</select>
       <select class="dd" id="vtype" aria-label="Type"><option value="">Every type</option>${Object.keys(rel).map((k) => `<option value="${k}" ${S.vf.type === k ? "selected" : ""}>${REL[k]} (${rel[k]})</option>`).join("")}</select>
       <select class="dd" id="vverd" aria-label="Verdict"><option value="">Every verdict</option>${[["test", "Worth testing"], ["watch", "Watching"], ["ignore", "Ignored"]].map(([k, l]) => `<option value="${k}" ${S.vf.verdict === k ? "selected" : ""}>${l} (${verd[k] || 0})</option>`).join("")}</select>
@@ -376,11 +387,21 @@
       <div class="vhead"><span>Model</span><span>Type</span><span>Format</span><span>Fits</span><span style="text-align:right">Likes · DLs</span><span>Verdict and reason</span><span></span></div>
       <div class="scroll" id="vlist" style="flex:1"></div></section></div>`);
     root.append(page);
-    $$(".glance svg", page).forEach((s) => Charts.hbar(s, +s.dataset.frac, s.dataset.col));
+    const bindBars = () => $$(".hbar", page).forEach((b) => { const act = () => { S.vf[b.dataset.f] = S.vf[b.dataset.f] === b.dataset.v ? "" : b.dataset.v; syncInputs(); draw(); }; b.addEventListener("click", act); b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } }); });
+    const paintGlance = () => {
+      const g = glance();
+      $("#vglance").innerHTML = g.html;
+      $$("#vglance svg").forEach((s) => Charts.hbar(s, +s.dataset.frac, s.dataset.col));
+      bindBars();
+      const opt = (sel, n) => { const o = $(sel); if (o) { o.textContent = o.textContent.replace(/\(\d+\)$/, `(${n || 0})`); o.disabled = !n && !o.selected; } };
+      D.groups.forEach((x) => opt(`#vbase option[value="${x.key}"]`, g.gcount[x.key]));
+      const vb = $('#vbase option[value=""]'); if (vb) vb.textContent = `Every base model (${Object.keys(g.gcount).length})`;
+      Object.keys(rel).forEach((k) => opt(`#vtype option[value="${k}"]`, g.rel[k]));
+      ["test", "watch", "ignore"].forEach((k) => opt(`#vverd option[value="${k}"]`, g.verd[k]));
+    };
     const draw = () => {
-      const q = S.vf.q.toLowerCase();
-      const rows = V.filter((v) => (!q || v.id.toLowerCase().includes(q)) && (!S.vf.base || v.group === S.vf.base) && (!S.vf.type || v.relation === S.vf.type)
-        && (!S.vf.verdict || v.verdict === S.vf.verdict) && (!S.vf.format || v.formats.includes(S.vf.format)) && (!S.vf.hideLow || v.verdict !== "ignore"));
+      paintGlance();
+      const rows = V.filter((v) => passes(v, null));
       const gmap = {}; rows.forEach((v) => (gmap[v.group] = gmap[v.group] || []).push(v));
       const order = D.groups.filter((g) => gmap[g.key]).sort((a, b) => (b.slot ? 1 : 0) - (a.slot ? 1 : 0) || (b.status === "watch") - (a.status === "watch") || gmap[b.key].length - gmap[a.key].length);
       const sig = (v) => (v.verdict === "test" ? 3e9 : v.verdict === "watch" ? 2e9 : 0) + v.likes * 1000 + v.downloads;
@@ -389,8 +410,10 @@
         const mix = ["test", "watch", "ignore"].map((k) => { const n = items.filter((v) => v.verdict === k).length; return n ? `<i style="width:${n / items.length * 100}%;background:var(--st-${k})"></i>` : ""; }).join("");
         return `<details class="sect" data-g="${g.key}" ${open ? "open" : ""} style="--c:${g.slot ? "var(--st-current)" : g.status === "watch" ? "var(--st-watch)" : "var(--line-2)"}"><summary><span class="chev"></span><span class="bar"></span><h4>${esc(g.label)}${g.slot ? `<small>runs on ${esc(SLOTNAME[g.slot])}</small>` : g.status === "watch" ? "<small>candidate on watch</small>" : ""}</h4><span class="mix">${mix}</span><span class="count-pill">${items.length}</span></summary>
           ${items.slice(0, lim).map((v) => vrow(v)).join("")}${items.length > lim ? `<button class="more" data-more="${g.key}">Show ${items.length - lim} more</button>` : ""}</details>`;
-      }).join("") : '<div class="empty"><b>Nothing matches these filters</b>Clear a filter chip above to see more.</div>';
+      }).join("") + (rows.length < V.length ? `<div class="listend">${rows.length === 1 ? "1 upload matches" : `${rows.length} uploads match`}${S.vf.q ? ` “${esc(S.vf.q)}”` : ""}<button class="btn ghost sm" data-clearall>Clear search and filters</button></div>` : "")
+        : '<div class="empty"><b>Nothing matches these filters</b>Clear a filter chip above to see more.</div>';
       $("#vcount").textContent = `${rows.length} of ${V.length} uploads`;
+      $$("#vlist [data-clearall]").forEach((b) => b.addEventListener("click", () => { Object.assign(S.vf, { q: "", base: "", type: "", verdict: "", format: "", hideLow: false }); $("#vq").value = ""; $("#lowSwitch").setAttribute("aria-checked", "false"); syncInputs(); draw(); }));
       const chips = []; for (const [k, l] of [["base", "Base"], ["type", "Type"], ["verdict", "Verdict"], ["format", "Format"]]) if (S.vf[k]) chips.push(`<span class="fchip">${l}: ${esc(k === "base" ? groupOf[S.vf[k]]?.label : k === "type" ? REL[S.vf[k]] : k === "verdict" ? STATUS[S.vf[k]] : S.vf[k].toUpperCase())}<button data-clear="${k}" aria-label="Clear">×</button></span>`);
       $("#fchips").innerHTML = chips.join("");
       $$(".hbar", page).forEach((b) => b.setAttribute("aria-pressed", S.vf[b.dataset.f] === b.dataset.v ? "true" : "false"));
@@ -403,7 +426,6 @@
     $("#vq").addEventListener("input", (e) => { S.vf.q = e.target.value; draw(); });
     for (const [id, k] of [["#vbase", "base"], ["#vtype", "type"], ["#vverd", "verdict"]]) $(id).addEventListener("change", (e) => { S.vf[k] = e.target.value; draw(); });
     $("#lowSwitch").addEventListener("click", (e) => { S.vf.hideLow = !S.vf.hideLow; e.currentTarget.setAttribute("aria-checked", S.vf.hideLow); draw(); });
-    $$(".hbar", page).forEach((b) => { const act = () => { S.vf[b.dataset.f] = S.vf[b.dataset.f] === b.dataset.v ? "" : b.dataset.v; syncInputs(); draw(); }; b.addEventListener("click", act); b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } }); });
     draw();
     return page;
   }
@@ -435,7 +457,7 @@
         const rest = e.slice(5); if (rest.length) top.push(["__other", `${rest.length} other engines`, rest.reduce((a, [, n]) => a + n, 0), css("--st-ignore")]);
         return glanceCol(`Engines (${e.filter(([k]) => k !== "Not stated").length})`, top, R.length, "reng"); })()}
       ${glanceCol("Model", [["running", "We run it", st.running || 0, css("--st-current")], ["watch", "On watch", st.watch || 0, css("--st-watch")], ["other", "Other", R.length - (st.running || 0) - (st.watch || 0), css("--st-ignore")]], R.length, "rst")}
-      </section><section class="panel listcard"><div class="toolbar"><label class="search">${ICON.search}<input id="rq" placeholder="Search model, engine or source" value="${esc(F.q)}"></label>
+      </section><section class="panel listcard"><div class="toolbar"><label class="search">${ICON.search}<input id="rq" spellcheck="false" autocomplete="off" placeholder="Search model, engine or source" value="${esc(F.q)}"></label>
       <label class="toggle"><button class="tgl" role="switch" id="rmeas" aria-checked="${F.measured}" aria-label="With a measured speed"></button>With a measured speed</label>
       <div class="fchips" id="rchips"></div><span class="count-pill" id="rcount" style="margin-left:auto"></span></div>
       <div class="rhead"><span>Recipe or result</span><span>Engine</span><span>Setup</span><span>Speed</span><span>Model</span><span></span></div>
@@ -929,14 +951,14 @@
     const items = [...NAV.flatMap((n) => [{ k: "Page", t: n.label, go: () => go(n.id) }, ...(n.subs || []).map(([id, l]) => ({ k: "Page", t: `${n.label} · ${l}`, go: () => go(n.id, id) }))]),
       ...D.families.map((f) => ({ k: STATUS[f.status], t: clean(f.label), go: () => peekFamily(f.family) })), ...D.variants.map((v) => ({ k: REL[v.relation], t: v.id, go: () => peekVariant(v.id) })),
       ...D.recipesAll.map((r) => ({ k: "Recipe", t: r.title, go: () => window.open(r.url, "_blank", "noopener") }))];
-    const p = h(`<div class="palette" role="dialog" aria-modal="true" aria-label="Search"><div class="pin">${ICON.search}<input placeholder="Search pages, models, variants and recipes" aria-label="Search"><kbd>Esc</kbd></div><ul role="listbox"></ul></div>`);
+    const p = h(`<div class="palette" role="dialog" aria-modal="true" aria-label="Search"><div class="pin">${ICON.search}<input spellcheck="false" autocomplete="off" placeholder="Search pages, models, variants and recipes" aria-label="Search"><kbd>Esc</kbd></div><ul role="listbox"></ul></div>`);
     let sel = 0, res = [];
     const draw = (q) => { q = q.toLowerCase(); res = (q ? items.filter((i) => i.t.toLowerCase().includes(q)) : items.filter((i) => i.k === "Page")).slice(0, 40); sel = 0;
       p.querySelector("ul").innerHTML = res.map((i, n) => `<li role="option" aria-selected="${n === 0}" data-n="${n}"><span class="dot" style="background:var(--accent)"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(i.t)}</span><small>${esc(i.k)}</small></li>`).join("") || '<li class="muted">No matches</li>';
       p.querySelectorAll("li[data-n]").forEach((li) => li.addEventListener("click", () => run(+li.dataset.n))); };
     const run = (n) => { const i = res[n]; if (!i) return; closeTop(); setTimeout(i.go, 200); };
     const inp = p.querySelector("input"); inp.addEventListener("input", () => draw(inp.value));
-    inp.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, Math.min(res.length - 1, sel + (e.key === "ArrowDown" ? 1 : -1))); p.querySelectorAll("li[data-n]").forEach((li) => li.setAttribute("aria-selected", +li.dataset.n === sel)); p.querySelector(`li[data-n="${sel}"]`)?.scrollIntoView({ block: "nearest" }); } if (e.key === "Enter") run(sel); });
+    inp.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, Math.min(res.length - 1, sel + (e.key === "ArrowDown" ? 1 : -1))); p.querySelectorAll("li[data-n]").forEach((li) => li.setAttribute("aria-selected", +li.dataset.n === sel)); p.querySelector(`li[data-n="${sel}"]`)?.scrollIntoView({ block: "nearest" }); } if (e.key === "Enter") { e.preventDefault(); run(sel); } });
     draw(""); openLayer(p);
   }
   function settings() {

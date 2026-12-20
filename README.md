@@ -6,6 +6,11 @@ nothing is downloaded and nothing runs unless you turn the separate testing swit
 
 Built and maintained by Sahil Saghir ([Sahil-SS9](https://github.com/Sahil-SS9)).
 
+[![Model Radar: 349 new local models a week, five worth testing](docs/media/model-radar-preview.gif)](docs/media/model-radar-promo.mp4)
+
+**Watch the one-minute film:** [docs/media/model-radar-promo.mp4](docs/media/model-radar-promo.mp4). Every shot
+of the product is a real recording of the page; the music was made locally with ACE-Step 1.5 (MIT).
+
 ## What it does
 
 - Watches Hugging Face labs and quantisers, Hugging Face trending tasks, GitHub releases of the major inference
@@ -75,9 +80,13 @@ it off and the radar stays purely a reader.
     python3 -m unittest discover -s tests -t .     # from the repo root; needs no network
     hermes plugins validate . && hermes plugins doctor . --ci
 
-`src/model_radar/` is the engine; `dashboard/` and `desktop/` are the page halves the Hermes SDK surface
-loads; `config/` holds the shipped defaults, which the settings page edits into a state file next to your
-data.
+Repository layout:
+
+- `src/model_radar/`: the engine (collectors, judging, the daily run, settings, testing, the CLI).
+- `prototypes/`: the page builder; `prototypes/console/src/` is the page itself (HTML, CSS and JavaScript).
+- `dashboard/` and `desktop/`: the two halves the Hermes SDK surface loads (routes and the Desktop add-on).
+- `config/`: the shipped defaults, which the settings page edits into a state file next to your data.
+- `tests/`: the unit suite. `docs/media/`: the film and its preview.
 
 ## Credits
 

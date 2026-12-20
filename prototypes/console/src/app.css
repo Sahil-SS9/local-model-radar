@@ -430,6 +430,7 @@ select.dd{height:30px;padding:0 28px 0 10px;border:1px solid var(--line-2);borde
 .palette{position:fixed;left:50%;top:12vh;z-index:42;width:620px;max-width:92vw;transform:translate(-50%,-8px) scale(.98);opacity:0;transition:.22s var(--ease);background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line-2);border-radius:calc(var(--radius) + 2px);box-shadow:0 30px 80px rgba(0,0,0,.45);overflow:hidden;backdrop-filter:blur(18px)}
 .palette.open{transform:translate(-50%,0) scale(1);opacity:1}
 .palette .pin{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.palette .pin svg{width:18px;height:18px;flex:none;color:var(--muted)}
 .palette .pin input{flex:1;border:0;outline:0;background:transparent;font-size:15px}
 .palette ul{list-style:none;max-height:380px;overflow:auto;padding:6px}
 .palette li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--radius-sm);font-size:13px;cursor:pointer}
@@ -681,3 +682,5 @@ table.grid tr.flash td,.mbar.flash{background:color-mix(in srgb,var(--accent) 22
   .palette{top:8px;width:calc(100vw - 16px);max-width:none}
   .sheet{width:100vw;max-width:100vw;max-height:92vh}
 }
+
+.listend{display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 12px 26px;color:var(--muted);font-size:12.5px;border-top:1px dashed var(--line)}

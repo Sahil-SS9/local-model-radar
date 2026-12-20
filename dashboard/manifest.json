@@ -1,7 +1,7 @@
 {
   "name": "model-radar",
   "label": "Model Radar",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Model Radar's backend: the radar page and its summary, for the Desktop and web app page.",
   "api": "plugin_api.py"
 }
