@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model Radar</title>
+</head>
+<body style="margin:0;background:#111113;color:#ece6dc;font:14px/1.6 system-ui,sans-serif">
+<p id="say" style="margin:48px auto;max-width:520px;padding:0 24px">Loading Model Radar…</p>
+<script>
+  // The Model Radar plugin's frame loader. It runs inside the SDK's sandboxed frame (opaque origin, scripts only).
+  // It asks the plugin for the radar page and writes it in; the page is sent by message because it is too big for
+  // a data: address. Only messages from the frame's own parent (the plugin) are read.
+  (function () {
+    addEventListener("message", function (e) {
+      if (e.source !== parent || !e.data || e.data.type !== "model-radar:boot") return;
+      if (typeof e.data.html === "string") { document.open(); document.write(e.data.html); document.close(); return; }
+      document.getElementById("say").textContent = String(e.data.message || "Model Radar has nothing to show yet.");
+    });
+    parent.postMessage({ type: "model-radar:ready" }, "*");
+  })();
+</script>
+</body>
+</html>

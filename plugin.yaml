@@ -1,0 +1,16 @@
+name: model-radar
+label: Model Radar
+version: 0.3.0
+manifest_version: 2
+api_version: 1
+author: Sahil Saghir
+homepage: https://github.com/Sahil-SS9/hermes-model-radar
+description: >
+  Watches new local AI models, recipes and inference engines, judges them against your own machines and shows
+  what is worth testing: a Model Radar page in Hermes Desktop and the web app, and two tools any chat can use,
+  including Hermes Mobile. Reporting only by default.
+tags: [models, local-ai, research, desktop]
+requires_hermes: ">=1.0.5"
+provides_tools:
+  - model_radar_model
+  - model_radar_status

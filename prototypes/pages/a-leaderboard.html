@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model Radar - A. Leaderboard</title>
+<style>
+/*BASE*/
+:root{--bg:#f6f7fb;--bg2:#fff;--ink:#0f172a;--muted:#64748b;--line:#e5e7ef;--accent:#2563eb}
+body{background:var(--bg);color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px}
+h1{font-size:26px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin-top:4px}
+.banner{background:#fff7e6;border:1px solid #f5d29b;color:#8a5a00;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0 18px}
+.kpi{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font:700 30px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.02em}
+.kpi span{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.kpi small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:2px}
+.card p.d{color:var(--muted);font-size:13px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
+.segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.item{padding:9px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item b{display:block;font-size:13.5px}
+.item .m{color:var(--muted);font-size:12.5px}
+footer{color:var(--muted);font-size:12px;margin-top:10px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}header{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Model Radar</h1><div class="sub" id="sub"></div></div>
+  <div class="banner">Reporting only. Testing is OFF.</div>
+</header>
+<div class="kpis" id="kpis"></div>
+<section class="card">
+  <h2>Quality against size: where each model could run</h2>
+  <p class="d">Each dot is a model family. Shaded bands are our hardware at a quality floor of 97% of the full model. Stars are models a published recipe squeezes onto one Spark, even when they sit in a bigger band. Hover any dot for its scores from each source.</p>
+  <div id="scatter"></div>
+  <div id="leg1" style="margin-top:10px"></div>
+</section>
+<div class="two">
+  <section class="card">
+    <h2>Best options that fit our hardware, by purpose</h2>
+    <p class="d">Bars are the cross-checked average (100 = the best model on that leaderboard). Dots are each source, so you can see when they disagree. "1 src" scores cannot make something worth testing.</p>
+    <div class="segs" id="segs"></div>
+    <div id="bars"></div>
+    <div id="leg2" style="margin-top:8px"></div>
+  </section>
+  <section class="card">
+    <h2>Worth testing this week</h2>
+    <p class="d">Needs two sources agreeing, or a new build of a model we already run.</p>
+    <div id="tests"></div>
+    <h2 style="margin-top:16px">Watching</h2>
+    <p class="d" id="watchnote"></p>
+    <div id="watch"></div>
+  </section>
+</div>
+<section class="card">
+  <h2>All scored models</h2>
+  <p class="d">Click a column to sort. Darker cells score higher. The small number is how many independent sources back the score (orange = only one).</p>
+  <div class="segs" id="tsegs"></div>
+  <div id="table"></div>
+</section>
+<footer id="credit"></footer>
+<div class="stamp">prototype A · build {{BUILD}} · data snapshot {{SNAP}}</div>
+</main>
+<script>const DATA = /*DATA*/;</script>
+<script>/*LIB*/</script>
+<script>
+const c = DATA.counts, models = modelsCount(c);
+document.getElementById("sub").textContent = `New since ${DATA.since.slice(0, 10)} · our hardware: 2 x RTX 3090, Spark swarm, Spark deep, both Sparks paired`;
+document.getElementById("kpis").append(...[
+  ["New items", c.new, `${models} models + ${c.new - models} other`],
+  ["Worth testing", c.test, "two sources agree"], ["Watching", c.watch, "waiting for evidence"],
+  ["Dropped on 1 source", c.one_source_drops || 0, "listed for you to check"], ["Ignored", c.ignore, "noise or does not fit"],
+].map(([l, v, s]) => h("div", { class: "kpi" }, h("b", {}, String(v)), h("span", {}, l), h("small", {}, s))));
+scatter(document.getElementById("scatter"), DATA.families, DATA.bands);
+document.getElementById("leg1").append(scatterLegend(DATA.families, DATA.bands));
+const fitting = DATA.families.filter(f => f.fits);
+let P = "coding";
+const segs = document.getElementById("segs");
+const drawBars = () => {
+  purposeBars(document.getElementById("bars"), fitting, P, { w: 640, limit: 11 });
+  [...segs.children].forEach(b => b.classList.toggle("on", b.dataset.p === P));
+};
+DATA.purposes.forEach(p => segs.append(h("button", { class: "seg", "data-p": p, onclick: () => { P = p; drawBars(); } }, SHORT[p])));
+drawBars();
+document.getElementById("leg2").append(legend(["artificial-analysis", "benchlm", "llm-stats"]));
+const item = e => h("div", { class: "item" }, h("b", { title: e.title }, breakable(e.title)), h("div", { class: "m" }, (e.slots || []).join(", ") + (e.slots && e.slots.length ? " · " : "") + (e.reasons || []).slice(-1).join("")));
+document.getElementById("tests").append(...DATA.tests.map(item));
+document.getElementById("watchnote").textContent = `${c.watch} in total; the top 4 by signal are shown.`;
+document.getElementById("watch").append(...DATA.watch.slice(0, 4).map(item));
+let F = "all";
+const tsegs = document.getElementById("tsegs");
+const filters = { all: () => true, fits: f => f.fits, week: f => !["reference", "current"].includes(f.status), current: f => f.status === "current" };
+const drawT = () => {
+  scoreTable(document.getElementById("table"), DATA.families, DATA.purposes, { filter: filters[F], initial: 15 });
+  [...tsegs.children].forEach(b => b.classList.toggle("on", b.dataset.f === F));
+};
+[["all", "All"], ["fits", "Fits our hardware"], ["week", "New this week"], ["current", "Running now"]].forEach(([k, l]) =>
+  tsegs.append(h("button", { class: "seg", "data-f": k, onclick: () => { F = k; drawT(); } }, l)));
+drawT();
+document.getElementById("credit").textContent = DATA.credit;
+</script>
+</body>
+</html>

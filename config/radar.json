@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "mode": "reporting-only",
+  "testing": {
+    "enabled": false,
+    "note": "Disabled by Sahil 17/12/26: reporting only until he enables testing."
+  },
+  "downloads": {
+    "enabled": false,
+    "note": "Metadata only. No model files are ever downloaded in reporting-only mode."
+  },
+  "delivery": {
+    "discord": null,
+    "note": "Local reports only until Sahil signs off Discord delivery."
+  },
+  "boxes": {
+    "rig_single": {
+      "label": "one RTX 3090",
+      "usable_gb": 24,
+      "weights_gb": 19
+    },
+    "rig_dual": {
+      "label": "both RTX 3090s",
+      "usable_gb": 48,
+      "weights_gb": 38
+    },
+    "spark": {
+      "label": "one DGX Spark",
+      "usable_gb": 113,
+      "weights_gb": 90
+    },
+    "spark_pair": {
+      "label": "both Sparks (pair mode, link unproven)",
+      "usable_gb": 226,
+      "weights_gb": 180
+    }
+  },
+  "licences": {
+    "permissive": [
+      "apache-2.0",
+      "mit",
+      "bsd-3-clause",
+      "bsd-2-clause",
+      "cc-by-4.0",
+      "cc0-1.0",
+      "openrail",
+      "openrail++",
+      "bigscience-openrail-m",
+      "creativeml-openrail-m",
+      "llama3.1",
+      "llama3.2",
+      "llama3.3",
+      "llama4",
+      "gemma"
+    ],
+    "noncommercial_markers": [
+      "-nc",
+      "noncommercial",
+      "non-commercial"
+    ],
+    "strict_slots": [
+      "tts"
+    ]
+  },
+  "traction": {
+    "min_likes": 20,
+    "min_downloads": 1000,
+    "incumbent_derivative_min_likes": 20,
+    "min_likes_with_downloads": 5
+  },
+  "lookback_days": 7,
+  "size_lookups_per_run": 80,
+  "request_pause_s": 0.2,
+  "fit_note": "weights_gb = room for model weights after leaving space for long-context KV cache and runtime. Estimates only.",
+  "quant_quality_floor": 0.97,
+  "benchmarks": {
+    "margin": 3.0,
+    "dispute_points": 10.0,
+    "min_sources": 2,
+    "cache_hours": 20,
+    "aa_key_file": "~/.config/model-radar/artificial-analysis.key",
+    "credit": "Benchmark data includes Artificial Analysis (https://artificialanalysis.ai/), BenchLM and llm-stats.",
+    "one_source_gap": 15.0
+  }
+}

@@ -1,0 +1,283 @@
+{
+  "_note": "Inference engines the radar tracks: what each machine runs (from slots.json 'engine', plus 'in_use' here) and alternatives worth weighing. 'runs_on' lists hardware with published evidence or vendor support; recipes add measured speeds. Sahil 18/12: visibility of engines we do not use, to weigh them up.",
+  "engines": [
+    {
+      "name": "vLLM",
+      "repo": "vllm-project/vllm",
+      "type": "llm",
+      "runs_on": [
+        "spark",
+        "3090"
+      ],
+      "why": "Spark 1 (swarm) runs on it. Strong batching for many agents at once; NVFP4 on the Sparks."
+    },
+    {
+      "name": "TensorFold",
+      "repo": "ashhart/TensorFold",
+      "type": "llm",
+      "runs_on": [
+        "spark"
+      ],
+      "why": "Spark 2 runs GLM-5.3-Flash on it (Mia's recipes). Zig/CUDA engine tuned for GB10; serves EXL3 and NVFP4."
+    },
+    {
+      "name": "llama.cpp",
+      "repo": "ggml-org/llama.cpp",
+      "type": "llm",
+      "runs_on": [
+        "spark",
+        "3090"
+      ],
+      "why": "Both 3090s run on it (GPU0 through Turbofit). GGUF everywhere; also runs on the Sparks."
+    },
+    {
+      "name": "Turbofit",
+      "repo": "SouthpawIN/turbofit",
+      "type": "llm",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "Our adaptive llama.cpp provider on the rig."
+    },
+    {
+      "name": "SGLang",
+      "repo": "sgl-project/sglang",
+      "type": "llm",
+      "runs_on": [
+        "spark",
+        "3090"
+      ],
+      "why": "Prefix caching suits agent swarms that share long prompts; runs on GB10."
+    },
+    {
+      "name": "TensorRT-LLM",
+      "repo": "NVIDIA/TensorRT-LLM",
+      "type": "llm",
+      "runs_on": [
+        "spark",
+        "3090"
+      ],
+      "why": "NVIDIA's own engine; NVFP4 on GB10; heavier to set up and tune."
+    },
+    {
+      "name": "ik_llama.cpp",
+      "repo": "ikawrakow/ik_llama.cpp",
+      "type": "llm",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "llama.cpp fork with faster mixture-of-experts offload and extra quants: big MoE models on 3090s plus 128 GB RAM."
+    },
+    {
+      "name": "ExLlamaV3",
+      "repo": "turboderp-org/exllamav3",
+      "type": "llm",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "Fast single-GPU EXL3 on 3090s (served by TabbyAPI); EXL3 keeps quality at low bit widths."
+    },
+    {
+      "name": "KTransformers",
+      "repo": "kvcache-ai/ktransformers",
+      "type": "llm",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "Runs very large MoE models with experts in system RAM: a fit for 3090s plus 128 GB."
+    },
+    {
+      "name": "LMDeploy",
+      "repo": "InternLM/lmdeploy",
+      "type": "llm",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "TurboMind engine; quick on Ampere cards such as the 3090."
+    },
+    {
+      "name": "Ollama",
+      "repo": "ollama/ollama",
+      "type": "llm",
+      "runs_on": [
+        "spark",
+        "3090"
+      ],
+      "why": "Easiest to run; usually slower than vLLM or llama.cpp on the same box in published tests."
+    },
+    {
+      "name": "mistral.rs",
+      "repo": "EricLBuehler/mistral.rs",
+      "type": "llm",
+      "runs_on": [],
+      "why": "Rust engine with CUDA support; worth watching."
+    },
+    {
+      "name": "ds4",
+      "repo": "antirez/ds4",
+      "type": "llm",
+      "runs_on": [
+        "spark"
+      ],
+      "why": "Dedicated DeepSeek 4 Flash/Pro engine; GB10 ports exist."
+    },
+    {
+      "name": "veloGB10",
+      "repo": "sf-stav/veloGB10",
+      "type": "llm",
+      "runs_on": [
+        "spark"
+      ],
+      "why": "New engine tuned for GB10 (seen on the NVIDIA Spark forum)."
+    },
+    {
+      "name": "Atlas",
+      "repo": "Avarok-Cybersecurity/atlas",
+      "type": "llm",
+      "runs_on": [
+        "spark"
+      ],
+      "why": "Pure Rust engine built around DGX Spark."
+    },
+    {
+      "name": "Lucebox",
+      "repo": "Luce-Org/lucebox",
+      "type": "llm",
+      "runs_on": [],
+      "why": "Engine for mixed hardware and consumer GPUs."
+    },
+    {
+      "name": "Strata",
+      "repo": "simplexai-labs/PolyStrata",
+      "type": "llm",
+      "runs_on": [],
+      "why": "PC engine that shows up in community Qwen and GLM builds."
+    },
+    {
+      "name": "MLC LLM",
+      "repo": "mlc-ai/mlc-llm",
+      "type": "llm",
+      "runs_on": [],
+      "why": "Compiled engine with broad hardware support."
+    },
+    {
+      "name": "faster-whisper",
+      "repo": "SYSTRAN/faster-whisper",
+      "type": "stt",
+      "runs_on": [],
+      "why": "CTranslate2 Whisper; the common way to serve Whisper large-v3. Our speech stack's engine is not recorded yet."
+    },
+    {
+      "name": "whisper.cpp",
+      "repo": "ggml-org/whisper.cpp",
+      "type": "stt",
+      "runs_on": [],
+      "why": "Whisper in C/C++; light and fast on CPU or GPU."
+    },
+    {
+      "name": "WhisperX",
+      "repo": "m-bain/whisperX",
+      "type": "stt",
+      "runs_on": [],
+      "why": "Whisper with word timings and speaker labels."
+    },
+    {
+      "name": "NeMo Speech",
+      "repo": "NVIDIA-NeMo/Speech",
+      "type": "stt",
+      "runs_on": [],
+      "why": "Runs NVIDIA's Parakeet and Canary speech models."
+    },
+    {
+      "name": "sherpa-onnx",
+      "repo": "k2-fsa/sherpa-onnx",
+      "type": "stt",
+      "runs_on": [],
+      "why": "Speech-to-text and text-to-speech on ONNX Runtime; light."
+    },
+    {
+      "name": "Kokoro",
+      "repo": "hexgrad/kokoro",
+      "type": "tts",
+      "runs_on": [],
+      "why": "Our text-to-speech model and its library.",
+      "in_use": [
+        "tts"
+      ]
+    },
+    {
+      "name": "Kokoro-FastAPI",
+      "repo": "remsky/Kokoro-FastAPI",
+      "type": "tts",
+      "runs_on": [],
+      "why": "OpenAI-compatible server around Kokoro."
+    },
+    {
+      "name": "Chatterbox",
+      "repo": "resemble-ai/chatterbox",
+      "type": "tts",
+      "runs_on": [],
+      "why": "MIT-licensed text-to-speech with voice cloning."
+    },
+    {
+      "name": "ComfyUI",
+      "repo": "Comfy-Org/ComfyUI",
+      "type": "image-video",
+      "runs_on": [
+        "3090",
+        "spark"
+      ],
+      "why": "Runs our local image and video generation on GPU1.",
+      "in_use": [
+        "image",
+        "video"
+      ]
+    },
+    {
+      "name": "Nunchaku",
+      "repo": "nunchux-ai/nunchaku",
+      "type": "image-video",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "4-bit diffusion (SVDQuant): large speed-ups for FLUX-class image models on 3090s."
+    },
+    {
+      "name": "stable-diffusion.cpp",
+      "repo": "leejet/stable-diffusion.cpp",
+      "type": "image-video",
+      "runs_on": [],
+      "why": "Diffusion models in C/C++ (FLUX, Wan, Qwen Image)."
+    },
+    {
+      "name": "WanGP",
+      "repo": "deepbeepmeep/WanGP",
+      "type": "image-video",
+      "runs_on": [
+        "3090"
+      ],
+      "why": "Video generation for smaller GPUs (Wan, LTX)."
+    },
+    {
+      "name": "Diffusers",
+      "repo": "huggingface/diffusers",
+      "type": "image-video",
+      "runs_on": [],
+      "why": "Hugging Face's reference library for image and video models."
+    },
+    {
+      "name": "TEI",
+      "repo": "huggingface/text-embeddings-inference",
+      "type": "embeddings",
+      "runs_on": [],
+      "why": "Fast server for embedding and reranker models."
+    },
+    {
+      "name": "Infinity",
+      "repo": "michaelfeil/infinity",
+      "type": "embeddings",
+      "runs_on": [],
+      "why": "High-throughput embeddings and reranking server."
+    }
+  ]
+}

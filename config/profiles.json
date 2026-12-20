@@ -1,0 +1,53 @@
+{
+  "_note": "Which purposes each lead's work needs. Used to show the best local option per profile.",
+  "octacon": [
+    "coding",
+    "agentic"
+  ],
+  "quan": [
+    "coding",
+    "reasoning"
+  ],
+  "remii": [
+    "reasoning",
+    "long_context",
+    "overall"
+  ],
+  "ceecee": [
+    "writing",
+    "instruction"
+  ],
+  "dezzy": [
+    "vision",
+    "coding"
+  ],
+  "wesker": [
+    "agentic",
+    "coding"
+  ],
+  "gojo": [
+    "agentic",
+    "instruction"
+  ],
+  "light": [
+    "writing",
+    "long_context"
+  ],
+  "mrhermagi": [
+    "writing",
+    "reasoning"
+  ],
+  "misa-misa": [
+    "stt",
+    "instruction"
+  ],
+  "denji": [
+    "reasoning",
+    "instruction"
+  ],
+  "kensei": [
+    "overall",
+    "reasoning",
+    "agentic"
+  ]
+}

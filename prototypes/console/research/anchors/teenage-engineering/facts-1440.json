@@ -1,0 +1,364 @@
+{
+ "url": "https://teenage.engineering/",
+ "docH": 4385,
+ "h1": [],
+ "h2": [],
+ "p": [
+  {
+   "text": "newsletter",
+   "font": "te-20",
+   "size": "19.102px",
+   "weight": "100",
+   "lh": "22.0408px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(229, 229, 229)",
+   "bg": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "text": "retailers",
+   "font": "te-20",
+   "size": "19.102px",
+   "weight": "100",
+   "lh": "22.0408px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(229, 229, 229)",
+   "bg": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "text": "store",
+   "font": "te-20",
+   "size": "19.102px",
+   "weight": "100",
+   "lh": "22.0408px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(229, 229, 229)",
+   "bg": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "text": "terms",
+   "font": "te-20",
+   "size": "19.102px",
+   "weight": "100",
+   "lh": "22.0408px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(229, 229, 229)",
+   "bg": "rgba(0, 0, 0, 0)"
+  }
+ ],
+ "a": [
+  {
+   "text": "teenage engineering",
+   "font": "te-20",
+   "size": "16px",
+   "weight": "100",
+   "lh": "24px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(241, 242, 242)",
+   "bg": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "text": "product",
+   "font": "te-20",
+   "size": "16px",
+   "weight": "100",
+   "lh": "24px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(241, 242, 242)",
+   "bg": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "text": "instruments",
+   "font": "te-20",
+   "size": "16px",
+   "weight": "100",
+   "lh": "24px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(241, 242, 242)",
+   "bg": "rgba(0, 0, 0, 0)"
+  },
+  {
+   "text": "audio",
+   "font": "te-20",
+   "size": "16px",
+   "weight": "100",
+   "lh": "24px",
+   "ls": "normal",
+   "style": "normal",
+   "transform": "none",
+   "color": "rgb(241, 242, 242)",
+   "bg": "rgba(0, 0, 0, 0)"
+  }
+ ],
+ "typeScale": [
+  [
+   "te-20 16px 100",
+   25
+  ],
+  [
+   "te-20 19.102px 100",
+   8
+  ],
+  [
+   "te-20 19.102px 300",
+   2
+  ],
+  [
+   "te-20 16px 300",
+   2
+  ],
+  [
+   "te-20 26.449px 300",
+   1
+  ]
+ ],
+ "colours": [
+  [
+   "rgb(0, 0, 0)",
+   983
+  ],
+  [
+   "rgb(211, 212, 215)",
+   450
+  ],
+  [
+   "rgb(241, 242, 242)",
+   186
+  ],
+  [
+   "rgb(245, 245, 245)",
+   61
+  ],
+  [
+   "rgb(229, 229, 229)",
+   41
+  ],
+  [
+   "rgb(178, 178, 178)",
+   30
+  ],
+  [
+   "rgb(215, 216, 219)",
+   6
+  ],
+  [
+   "rgb(39, 39, 39)",
+   3
+  ],
+  [
+   "rgb(15, 14, 18)",
+   2
+  ]
+ ],
+ "vars": {
+  "--white": "#fff",
+  "--te-white": "#f5f5f5",
+  "--te-black": "#0f0e12",
+  "--te-grey-100": "#e5e5e5",
+  "--te-grey-200": "#ccc",
+  "--te-grey-300": "#b2b2b2",
+  "--te-grey-500": "#a1a7af",
+  "--te-grey-600": "#767676",
+  "--te-grey-700": "#7f7f7f",
+  "--te-grey-900": "#4d4d4d",
+  "--te-grey-1000": "#272727",
+  "--te-blue": "#0071bb",
+  "--te-green": "#006837",
+  "--te-orange": "#f05a24",
+  "--te-red": "#b81d13",
+  "--te-yellow": "#fab413",
+  "--success": "#006837",
+  "--error": "#c0262c",
+  "--z-over": "100",
+  "--z-navigation": "1000",
+  "--z-modal-backdrop": "2000",
+  "--z-dialog": "2001",
+  "--viewport-height": "100vh",
+  "--base-design-width": "980",
+  "--header-height": "calc(.0816327 * 100vw)",
+  "--footer-height": "calc(.0663265 * 100vw)",
+  "--page-height": "calc(100vh - calc(.0816327 * 100vw))",
+  "--footer-column": "calc(.219388 * 100vw)",
+  "--product-background-color": "#f5f5f5",
+  "--theme-body-bc": "#000000",
+  "--theme-bc": "null",
+  "--theme-fc": "#000000",
+  "--theme-fct": "#e5e5e5",
+  "--theme-mc": "#f1f2f2",
+  "--theme-c1": "",
+  "--theme-c10": "",
+  "--theme-c11": "",
+  "--theme-c3": "",
+  "--theme-c4": "",
+  "--theme-c5": "",
+  "--theme-c6": "",
+  "--theme-c7": "",
+  "--theme-c8": "",
+  "--theme-c8b": "",
+  "--theme-c9": "",
+  "--theme-mobile-cart": "#E5E5E5",
+  "--theme-mobile-cart-text": "rgb(15, 14, 18)",
+  "--theme-mobile-search": "#E5E5E5",
+  "--theme-op": "1",
+  "--theme-dt": "0",
+  "--header-adjustment-primary": "calc(.00306122 * 100vw)",
+  "--header-adjustment-secondary": "calc(-.00204082 * 100vw)",
+  "--space-xs": "calc(.00510204 * 100vw)",
+  "--space-sm": "calc(.0102041 * 100vw)",
+  "--space-md": "calc(.0153061 * 100vw)",
+  "--space-lg": "calc(.0229592 * 100vw)",
+  "--space-xl": "calc(.0459184 * 100vw)",
+  "--tile-border-radius": "0",
+  "--tile-padding": "1vw",
+  "--btn-min-click-area": "48px",
+  "--te-20": "\"te-20\", \"Unicode\", sans-serif",
+  "--te-40": "\"te-40\", \"Unicode\", sans-serif",
+  "--fw-thin": "100",
+  "--fw-light": "300",
+  "--fs-10": "calc(.00918367 * 100vw)",
+  "--fs-15": "calc(.0132653 * 100vw)",
+  "--fs-20": "calc(.0183673 * 100vw)",
+  "--fs-25": "calc(.0234694 * 100vw)",
+  "--fs-30": "calc(.027551 * 100vw)",
+  "--fs-40": "calc(.0367347 * 100vw)",
+  "--lh-10": "calc(.0102041 * 100vw)",
+  "--lh-15": "calc(.0153061 * 100vw)",
+  "--lh-20": "calc(.0204082 * 100vw)",
+  "--lh-25": "calc(.0306122 * 100vw)",
+  "--lh-30": "calc(.0306122 * 100vw)",
+  "--lh-40": "calc(.0408163 * 100vw)",
+  "--round": "9999px",
+  "--client-width": "100vw",
+  "--icon-size": "calc(.0244898 * 100vw)",
+  "--field-padding": "calc(.0102041 * 100vw)",
+  "--field-color": "#000",
+  "--field-color-disabled": "#b2b2b2",
+  "--field-background": "#fff",
+  "--field-background-disabled": "#e5e5e5",
+  "--field-placeholder": "#7f7f7f",
+  "--field-font-size": "calc(.0132653 * 100vw)",
+  "--field-line-height": "1.5em",
+  "--field-border-color": "#e5e5e5",
+  "--field-border": "calc(.00102041 * 100vw) solid #e5e5e5",
+  "--field-border-radius": "0",
+  "--field-label-padding-top": "calc(.0153061 * 100vw)",
+  "--field-label-padding-bottom": "calc(.00510204 * 100vw)",
+  "--field-size": "calc(1.5em + (calc(.0102041 * 100vw) * 2))",
+  "--grid-divider": "calc(.00102041 * 100vw)",
+  "--grid-divider-color": "#b2b2b2",
+  "--bag-overlay-right": ".7vw",
+  "--bag-overlay-bottom": "1.25vw",
+  "--bag-overlay-width": "3.25vw",
+  "--bag-overlay-height": "6.25vw",
+  "--footer-link-height": "calc(.107143 * 100vw)",
+  "--footer-link-divider": "calc(.00306122 * 100vw)",
+  "--theme-om": "true"
+ },
+ "fonts": [
+  "te-20 100 normal",
+  "te-20 300 normal"
+ ],
+ "media": {
+  "img": 47,
+  "video": 0,
+  "canvas": 0,
+  "svg": 17
+ },
+ "libs": [],
+ "runningAnimations": 0,
+ "sections": [
+  {
+   "tag": "HEADER",
+   "cls": "_root_1ki43_1 desktop-only",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "block",
+   "gtc": "none"
+  },
+  {
+   "tag": "HEADER",
+   "cls": "mobile-only _header-root_flvnk_1",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "none",
+   "gtc": "none"
+  },
+  {
+   "tag": "FOOTER",
+   "cls": "_footer_yrkht_1 no-wrap desktop-only",
+   "h": 96,
+   "bg": "rgb(0, 0, 0)",
+   "display": "flex",
+   "gtc": "none"
+  },
+  {
+   "tag": "FOOTER",
+   "cls": "_footer-mobile_1iqct_6 mobile-only",
+   "h": 0,
+   "bg": "rgb(15, 14, 18)",
+   "display": "none",
+   "gtc": "none"
+  },
+  {
+   "tag": "SECTION",
+   "cls": "_root_1q3ua_21 _padding-xl_1q3ua_17",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "flow-root",
+   "gtc": "none"
+  },
+  {
+   "tag": "SECTION",
+   "cls": "_container_oxzah_1 _free-shipping_1iqct_",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "flex",
+   "gtc": "none"
+  },
+  {
+   "tag": "SECTION",
+   "cls": "_container_oxzah_1 _newsletter_1iqct_22",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "block",
+   "gtc": "none"
+  },
+  {
+   "tag": "SECTION",
+   "cls": "_container_oxzah_1 _links_1iqct_33",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "block",
+   "gtc": "none"
+  },
+  {
+   "tag": "SECTION",
+   "cls": "_container_oxzah_1 _logo_1iqct_51",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "flex",
+   "gtc": "none"
+  },
+  {
+   "tag": "SECTION",
+   "cls": "_container_oxzah_1 _info_1iqct_58",
+   "h": 0,
+   "bg": "rgba(0, 0, 0, 0)",
+   "display": "block",
+   "gtc": "none"
+  }
+ ]
+}

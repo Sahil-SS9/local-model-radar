@@ -1,0 +1,207 @@
+[
+  {
+    "id": "swarm",
+    "label": "Single-box lab server (example)",
+    "box": "spark",
+    "modality": "llm",
+    "incumbent": "Served example model (UD-Q4_K_M)",
+    "base_repo": "Qwen/Qwen4-35B-A3B",
+    "engine": "vLLM",
+    "purposes": {
+      "agentic": 0.4,
+      "coding": 0.3,
+      "overall": 0.3
+    },
+    "benchmark_family": "Qwen4-35B-A3B",
+    "serves": "delegated work from every team: tool use, coding, research",
+    "load": "many",
+    "live": {
+      "url": "http://127.0.0.1:8093/v1/models",
+      "key_env": "EXAMPLE_SERVER_API_KEY"
+    }
+  },
+  {
+    "id": "deep",
+    "label": "Second lab server (example)",
+    "box": "spark",
+    "modality": "llm",
+    "incumbent": "GLM example (chat model, 2.5 bpw)",
+    "base_repo": "zai-org/GLM-5.3-Flash",
+    "engine": "TensorFold",
+    "purposes": {
+      "overall": 0.3,
+      "reasoning": 0.3,
+      "long_context": 0.2,
+      "coding": 0.2
+    },
+    "benchmark_family": "GLM-5.3-Flash",
+    "serves": "long, hard tasks: research and writing over large context",
+    "live": {
+      "url": "http://127.0.0.1:8094/v1/models"
+    }
+  },
+  {
+    "id": "pair",
+    "label": "Pair of lab servers (example)",
+    "box": "spark_pair",
+    "modality": "llm",
+    "incumbent": null,
+    "base_repo": null,
+    "note": "QSFP link not yet proven",
+    "purposes": {
+      "overall": 0.4,
+      "reasoning": 0.3,
+      "long_context": 0.3
+    },
+    "benchmark_family": null,
+    "serves": "1M-context jobs across both Sparks"
+  },
+  {
+    "id": "rig-main",
+    "label": "This machine, GPU 0 (example)",
+    "box": "rig_single",
+    "modality": "llm",
+    "incumbent": "Example-27B (example main, v2 Q3_K_M)",
+    "base_repo": "NousResearch/Example-27B",
+    "engine": "llama.cpp (Turbofit)",
+    "purposes": {
+      "coding": 0.4,
+      "overall": 0.3,
+      "agentic": 0.3
+    },
+    "benchmark_family": "Qwen3.8-27B",
+    "serves": "fast main model on GPU0 (Example-27B is a Qwen3.8-27B finetune)",
+    "measured": {
+      "tok_s": 53.5,
+      "setup": "Example-27B v2 Q3_K_M + MTP n=3, 256K context, 4-bit KV, llama.cpp build 11417 (Turbofit)",
+      "prompt": "short",
+      "spec": "MTP",
+      "date": "2026-11-30",
+      "served_context": 262144,
+      "long_prompt_tok_s": 35.7,
+      "source": "own benchmark: median of three 128-token greedy runs (turbofit-serving-ops, single-3090 benchmarks)"
+    },
+    "served_context": 262144,
+    "live": {
+      "url": "http://127.0.0.1:8091/v1/models",
+      "id": "active:main",
+      "example": true
+    }
+  },
+  {
+    "id": "rig-aux",
+    "label": "This machine, GPU 1 (example)",
+    "box": "rig_single",
+    "modality": "llm",
+    "incumbent": "Aux example model Nano (other-36b-opus quant)",
+    "base_repo": "FINAL-Bench/Darwin-36B-Opus",
+    "engine": "llama.cpp",
+    "purposes": {
+      "instruction": 0.4,
+      "overall": 0.3,
+      "agentic": 0.3
+    },
+    "benchmark_family": "Darwin-36B-Opus",
+    "serves": "helper tasks: titles, summaries, compression, approvals",
+    "live": {
+      "url": "http://127.0.0.1:8095/v1/models",
+      "id": "aux-model"
+    }
+  },
+  {
+    "id": "decision",
+    "label": "Decision helper (example)",
+    "box": "rig_single",
+    "modality": "llm",
+    "budget_gb": 10,
+    "incumbent": "Nemotron-3.5-Decision-8B (downloaded, not serving)",
+    "base_repo": null,
+    "purposes": {
+      "instruction": 0.5,
+      "overall": 0.5
+    },
+    "benchmark_family": "Nemotron-3.5-Decision-8B",
+    "serves": "classification and routing decisions"
+  },
+  {
+    "id": "embeddings",
+    "label": "Embeddings worker (example)",
+    "box": "rig_single",
+    "modality": "embedding",
+    "budget_gb": 4,
+    "incumbent": "Qwen3-Embedding-0.6B (Severian embedding service, 384 dims, GPU1)",
+    "base_repo": "Qwen/Qwen3-Embedding-0.6B",
+    "purposes": {
+      "embeddings": 1.0
+    },
+    "benchmark_family": "Qwen3-Embedding-0.6B",
+    "serves": "memory search"
+  },
+  {
+    "id": "stt",
+    "label": "Speech worker (example)",
+    "box": "rig_single",
+    "modality": "stt",
+    "budget_gb": 6,
+    "incumbent": "Whisper large-v3 + Silero VAD",
+    "base_repo": "openai/whisper-large-v3",
+    "purposes": {
+      "stt": 1.0
+    },
+    "benchmark_family": "Whisper Large v3",
+    "serves": "speech-to-text"
+  },
+  {
+    "id": "tts",
+    "label": "Voice worker (example)",
+    "box": "rig_single",
+    "modality": "tts",
+    "budget_gb": 6,
+    "incumbent": "Kokoro",
+    "base_repo": "hexgrad/Kokoro-82M",
+    "purposes": {
+      "tts": 1.0
+    },
+    "benchmark_family": "Kokoro 82M v1.0",
+    "serves": "voices"
+  },
+  {
+    "id": "image",
+    "label": "Image worker (example)",
+    "box": "rig_single",
+    "modality": "image",
+    "budget_gb": 18,
+    "incumbent": "localgen: Krea 2 Turbo, Qwen Image Edit 2511, Ideogram 4 lettering",
+    "base_repo": null,
+    "note": "Codex stays the main image tool",
+    "purposes": {
+      "image": 0.6,
+      "image_edit": 0.4
+    },
+    "benchmark_family": null,
+    "serves": "image generation (local toggle)",
+    "incumbents": {
+      "image": "Krea 2 Turbo",
+      "image_edit": "Qwen Image Edit 2511"
+    }
+  },
+  {
+    "id": "video",
+    "label": "Video worker (example)",
+    "box": "rig_single",
+    "modality": "video",
+    "budget_gb": 18,
+    "incumbent": "localgen: Wan 2.2 5B image-to-video",
+    "base_repo": null,
+    "purposes": {
+      "video_i2v": 0.7,
+      "video_t2v": 0.3
+    },
+    "benchmark_family": null,
+    "serves": "video generation (local toggle)",
+    "incumbents": {
+      "video_i2v": "Wan 2.2 5B",
+      "video_t2v": "Wan 2.2 5B"
+    }
+  }
+]

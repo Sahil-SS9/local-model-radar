@@ -1,0 +1,5 @@
+state/
+__pycache__/
+*.pyc
+prototypes/console/research/anchors/**/*.png
+evidence/console/shots*/

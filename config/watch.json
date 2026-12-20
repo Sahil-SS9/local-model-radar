@@ -1,0 +1,140 @@
+{
+  "hf_labs": [
+    "Qwen",
+    "zai-org",
+    "deepseek-ai",
+    "nvidia",
+    "mistralai",
+    "thinkingmachines",
+    "moonshotai",
+    "google",
+    "microsoft",
+    "meta-llama",
+    "ibm-granite",
+    "inclusionAI",
+    "tencent",
+    "XiaomiMiMo",
+    "CohereLabs",
+    "Lightricks",
+    "Wan-AI",
+    "black-forest-labs",
+    "krea",
+    "ideogram-ai",
+    "openai",
+    "resemble-ai",
+    "openbmb",
+    "hexgrad",
+    "nari-labs",
+    "fishaudio",
+    "NousResearch"
+  ],
+  "hf_trending_tasks": [
+    "text-generation",
+    "image-text-to-text",
+    "automatic-speech-recognition",
+    "text-to-speech",
+    "feature-extraction",
+    "sentence-similarity",
+    "text-ranking",
+    "text-to-image",
+    "image-to-image",
+    "image-to-video",
+    "text-to-video"
+  ],
+  "github_engines": {
+    "vllm-project/vllm": [
+      "swarm"
+    ],
+    "sgl-project/sglang": [
+      "swarm",
+      "deep"
+    ],
+    "ggml-org/llama.cpp": [
+      "rig-main",
+      "rig-aux"
+    ],
+    "ikawrakow/ik_llama.cpp": [
+      "rig-main",
+      "rig-aux"
+    ],
+    "turboderp-org/exllamav3": [
+      "rig-main",
+      "pair"
+    ],
+    "NVIDIA/TensorRT-LLM": [
+      "swarm",
+      "deep"
+    ],
+    "comfyanonymous/ComfyUI": [
+      "image",
+      "video"
+    ],
+    "SYSTRAN/faster-whisper": [
+      "stt"
+    ],
+    "ggml-org/whisper.cpp": [
+      "stt"
+    ],
+    "SouthpawIN/turbofit": [
+      "rig-main",
+      "rig-aux"
+    ]
+  },
+  "github_follow_source": "ollama",
+  "github_extra_people": [],
+  "x_handles": [],
+  "x_rows_path": null,
+  "community": {
+    "name": "A local lookup you run (example)",
+    "enabled": false,
+    "command": [],
+    "cwd": null,
+    "trusted_people": 0,
+    "timeout_s": 120
+  },
+  "recipe_sites": [
+    {
+      "name": "Mia's AI Lab",
+      "base": "https://mia-ai.net",
+      "pages": [
+        "/models?for=spark%3A1",
+        "/models?for=spark%3A2"
+      ],
+      "github_owner": "MiaAI-Lab"
+    }
+  ],
+  "recipe_sources": [
+    {
+      "kind": "rigbase",
+      "name": "RigBase",
+      "credit": "RigBase (getrigbase.com/data), CC BY 4.0"
+    },
+    {
+      "kind": "sparkbench",
+      "name": "SparkBench"
+    },
+    {
+      "kind": "gpuwerk",
+      "name": "GPUwerk"
+    },
+    {
+      "kind": "nvidia-forum",
+      "name": "NVIDIA forum",
+      "url": "https://forums.developer.nvidia.com/c/accelerated-computing/dgx-spark-gb10/719.json"
+    },
+    {
+      "kind": "github",
+      "name": "GitHub recipes",
+      "queries": [
+        "topic:dgx-spark",
+        "dgx spark in:name,description",
+        "rtx 3090 in:name,description"
+      ]
+    }
+  ],
+  "hf_quantisers": [
+    "bartowski",
+    "unsloth",
+    "QuantFactory"
+  ]
+}
