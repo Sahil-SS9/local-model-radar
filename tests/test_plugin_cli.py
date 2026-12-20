@@ -34,7 +34,7 @@ class CommandLineTests(unittest.TestCase):
     def test_settings_show_the_current_values(self):
         code, text = self.run_cli("settings")
         self.assertEqual(code, 0)
-        for piece in ("Daily run: 06:00", "X: off", "Nous Discord: on", "Testing: off", "Single-box lab server (example)"):
+        for piece in ("Daily run: 06:00", "X: off", "Community lookup: not set up", "Testing: off", "Single-box lab server (example)"):
             self.assertIn(piece, text)
 
     def test_set_changes_one_setting_and_refuses_a_bad_value(self):

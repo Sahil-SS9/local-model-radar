@@ -27,7 +27,7 @@ def _read_x_rows(path):
 
 
 def discord_fetch_for(conf):
-    """The community lookup for a run (the Nous Discord via a community lookup), or None when none is set or it is off."""
+    """The community lookup for a run (a local lookup you set up), or None when none is set or it is off."""
     community = conf["watch"].get("community")
     if not community or community.get("enabled") is False:
         return None

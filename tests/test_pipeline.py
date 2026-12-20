@@ -306,7 +306,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([x["key"] for x in run["x"]], ["gh-repo:vcruz305/GLM-EXL3"])
 
     def test_models_shared_in_the_nous_discord_are_judged_and_reddit_is_gone(self):
-        """Sahil 18/12 (4B): Reddit blocks this machine; the Nous Discord (via a community lookup) replaces it."""
+        """Sahil 18/12 (4B): Reddit blocks this machine; a community lookup replaces it."""
         fetch = make_fetch()
         fetch.json_routes["/api/models/someone/Shared-Model-7B"] = dict(LAB, id="someone/Shared-Model-7B", likes=1,
                                                                           downloads=10)

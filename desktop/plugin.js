@@ -484,7 +484,7 @@ function sourcesPage() {
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap' } },
         input, button('Add', add)),
       local),
-    toggleRow('Nous Discord', c.discord_available
+    toggleRow('Community lookup', c.discord_available
       ? (c.discord_label || 'Community lookup') + ': models people share there. Only model links and counts are read, ' +
         'never names or messages.'
       : 'No community lookup is set up on this machine.', d.sources.discord.enabled,

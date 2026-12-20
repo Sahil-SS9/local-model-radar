@@ -49,7 +49,7 @@ class FetcherTests(unittest.TestCase):
 
 
 class CommunitySourceTests(unittest.TestCase):
-    """Sahil 18/12 (4B): the daily run reads the Nous Discord's shared models through a community lookup's own lookup."""
+    """Sahil 18/12 (4B): the daily run reads a community's shared models through a community lookup's own lookup."""
 
     def test_the_shipped_lookup_is_off_until_you_bring_your_own(self):
         """The shipped community source is a disabled example: point community at your own local lookup."""

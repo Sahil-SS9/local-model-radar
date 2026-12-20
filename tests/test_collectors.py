@@ -166,7 +166,7 @@ class RecipeAndLinkTests(unittest.TestCase):
 
 
 class DiscordSourceTests(unittest.TestCase):
-    """Sahil 18/12 (4B): Reddit blocks this machine; use the models people share in the Nous Discord, which a community lookup
+    """Sahil 18/12 (4B): Reddit blocks this machine; use the models people share in a community, which a community lookup
     already tracks. Its data is private: only model links, counts and dates may leave it."""
 
     ROWS = [{"name": "meta-models/muse-glimmer-1.5-30b", "people": 2, "mentions": 3,

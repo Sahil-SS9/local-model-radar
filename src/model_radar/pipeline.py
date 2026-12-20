@@ -263,12 +263,12 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
     if watch.get("x_enabled") and missing:
         src.note("x accounts", "check", "X has no public account for " + ", ".join("@" + h for h in missing)
                  + ": fix or remove them in settings")
-    # Sahil 18/12 (4B): Reddit blocks this machine; models shared in the Nous Discord (via a community lookup) replace it.
+    # Models shared in a community (through a local lookup you set up) count as one more source.
     if discord_fetch is None:
         src.note("discord", "not connected", "no community lookup is set up (watch.json: community)")
     else:
         trusted_people = (watch.get("community") or {}).get("trusted_people", 2)
-        src.family("discord", [("Nous Discord", lambda: col.discord_items(discord_fetch(), trusted_people))])
+        src.family("discord", [("Community lookup", lambda: col.discord_items(discord_fetch(), trusted_people))])
 
     # De-duplicate within the run; a full model record beats a pointer to the same artefact.
     merged = {}

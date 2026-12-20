@@ -119,7 +119,9 @@ def _show_settings(s, conf, path):
         print(f"  Daily run: {s['daily_time']} (not scheduled: {job['message']})")
     print(f"  X: {_on(x['enabled'])} (accounts: {', '.join('@' + a for a in x['accounts']) or 'none'})")
     print("     " + _x_posts_line(Path(path).parent, st.effective(conf, s)))
-    print(f"  Nous Discord: {_on(s['sources']['discord']['enabled'])}")
+    community = (conf.get("watch") or {}).get("community") or {}
+    set_up = bool(community.get("command")) and community.get("enabled") is not False
+    print(f"  Community lookup: {_on(s['sources']['discord']['enabled']) if set_up else 'not set up'}")
     print(f"  Testing: {_on(t['enabled'])} (a test does: {t['scope']}; test machine: {t['machine'] or 'none'}; "
           f"downloads not kept are deleted after {t['keep_days']} days)")
     _show_machines(s, conf)
