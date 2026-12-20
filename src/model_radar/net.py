@@ -52,9 +52,24 @@ open_following = urllib.request.build_opener(SameHostCredentials).open
 open_local = urllib.request.build_opener(NoRedirects).open
 
 
+def _hermes_get_secret():
+    """Hermes's profile-scoped credential lookup (agent.secret_scope.get_secret, a public plugin surface), which
+    honours the serving profile when one process serves several; None when the radar runs outside Hermes (the daily
+    job as plain python)."""
+    try:
+        from agent.secret_scope import get_secret
+    except ImportError:
+        return None
+    return get_secret
+
+
 def secret_from_env(name, dotenv=None):
-    """The value of `name` from the environment, else from Hermes's .env file: where Hermes resolves a provider's
-    `api_key: ${NAME}`. Returned to the caller only; never logged, printed or stored."""
+    """The value of `name`: inside Hermes through its profile-scoped secret lookup (which also covers the profile's
+    .env); outside Hermes (a standalone daily run), from this process's environment, else from Hermes's .env file,
+    where Hermes resolves a provider's `api_key: ${NAME}`. Returned to the caller only; never logged or stored."""
+    get_secret = _hermes_get_secret()
+    if get_secret is not None:
+        return get_secret(name) or None
     value = os.environ.get(name)
     if value:
         return value
@@ -70,7 +85,9 @@ def secret_from_env(name, dotenv=None):
 
 
 def github_token_from_env():
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    """Optional: raises GitHub's rate limit. GITHUB_TOKEN, else GH_TOKEN (through secret_from_env's scoping), else the
+    logged-in gh CLI's token."""
+    token = secret_from_env("GITHUB_TOKEN") or secret_from_env("GH_TOKEN")
     if token:
         return token
     try:

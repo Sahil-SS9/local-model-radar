@@ -242,6 +242,7 @@ function mountSection(node, section) {
   mounts.set(node, section)
   if (!prefs.reply && !prefs.loading) loadPrefs()
   paint(node, section)
+  syncDialog()
 }
 
 // ---- small building blocks ----
@@ -808,15 +809,27 @@ function testingPage() {
                             h('ul', { style: { listStyle: 'none', margin: '6px 0 0', padding: 0 } }, downloads)) : null)
 }
 
-// The stop dialog lives at the top of the document, so no panel around the settings can clip or contain it: its
-// backdrop covers the whole window and blocks the page until a choice is made (Escape = close without applying).
+// The stop dialog mounts inside the plugin's own settings section (never the host document, which is outside the
+// SDK surface); its fixed backdrop still covers the whole window and blocks the page until a choice is made
+// (Escape = close without applying). A repaint replaces the section's children, so it is put back after each one.
 let dialogNode = null
 
+function dialogHost() {
+  let first = null
+  for (const [node, section] of mounts) {
+    if (!node.isConnected) continue
+    if (section === 'testing') return node
+    first = first || node
+  }
+  return first
+}
+
 function syncDialog() {
-  if (testingState.dialog && !dialogNode) {
-    dialogNode = stopDialog(testingState.dialog)
-    document.body.append(dialogNode)
-  } else if (!testingState.dialog && dialogNode) {
+  if (testingState.dialog) {
+    if (!dialogNode) dialogNode = stopDialog(testingState.dialog)
+    const at = dialogHost()
+    if (at && dialogNode.parentNode !== at) at.append(dialogNode)
+  } else if (dialogNode) {
     dialogNode.remove()
     dialogNode = null
   }

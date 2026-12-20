@@ -1,51 +1,51 @@
 {
-  "_note": "Which purposes each lead's work needs. Used to show the best local option per profile.",
-  "octacon": [
+  "_note": "Which purposes each kind of work needs. Used to show the best local option per team; rename freely.",
+  "coding": [
     "coding",
     "agentic"
   ],
-  "quan": [
+  "qa": [
     "coding",
     "reasoning"
   ],
-  "remii": [
+  "research": [
     "reasoning",
     "long_context",
     "overall"
   ],
-  "ceecee": [
+  "content": [
     "writing",
     "instruction"
   ],
-  "dezzy": [
+  "design": [
     "vision",
     "coding"
   ],
-  "wesker": [
+  "ops": [
     "agentic",
     "coding"
   ],
-  "gojo": [
+  "admin": [
     "agentic",
     "instruction"
   ],
-  "light": [
+  "knowledge": [
     "writing",
     "long_context"
   ],
-  "mrhermagi": [
+  "teaching": [
     "writing",
     "reasoning"
   ],
-  "misa-misa": [
+  "voice": [
     "stt",
     "instruction"
   ],
-  "denji": [
+  "governance": [
     "reasoning",
     "instruction"
   ],
-  "kensei": [
+  "orchestrator": [
     "overall",
     "reasoning",
     "agentic"

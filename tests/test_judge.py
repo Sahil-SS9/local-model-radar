@@ -195,8 +195,9 @@ class ServerLoginTests(unittest.TestCase):
 
 class SecretAndLocalReaderTests(unittest.TestCase):
     def test_a_key_comes_from_the_hermes_env_file_when_it_is_not_in_the_environment(self):
-        """Hermes's own settings say api_key: ${EXAMPLE_SERVER_API_KEY}; the radar resolves a name the same way."""
-        with tempfile.TemporaryDirectory() as d:
+        """Outside Hermes (a standalone daily run): Hermes's own settings say api_key: ${EXAMPLE_SERVER_API_KEY}; the
+        radar resolves a name the same way."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(net, "_hermes_get_secret", lambda: None):
             env = Path(d) / ".env"
             env.write_text('# keys\nOTHER=1\nexport TEST_SWARM_KEY="from-file"\nTEST_PLAIN=plain\n')
             with mock.patch.dict(os.environ, {"TEST_PLAIN": "from-env"}):
@@ -205,6 +206,23 @@ class SecretAndLocalReaderTests(unittest.TestCase):
                 self.assertEqual(net.secret_from_env("TEST_PLAIN", dotenv=env), "from-env")  # the environment wins
                 self.assertIsNone(net.secret_from_env("NOT_THERE", dotenv=env))
             self.assertIsNone(net.secret_from_env("TEST_SWARM_KEY", dotenv=Path(d) / "missing.env"))
+
+    def test_inside_hermes_a_key_comes_only_from_the_profile_scoped_lookup(self):
+        """Inside Hermes the profile-scoped lookup decides (catalog rule 11): the raw environment and the .env file
+        are never read around it, so one process serving several profiles cannot hand one profile another's key."""
+        asked = []
+
+        def scoped(name, default=None):
+            asked.append(name)
+            return {"TEST_SWARM_KEY": "scoped"}.get(name, default)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(net, "_hermes_get_secret", lambda: scoped):
+            env = Path(d) / ".env"
+            env.write_text("TEST_OTHER=from-file\n")
+            with mock.patch.dict(os.environ, {"TEST_OTHER": "from-env"}):
+                self.assertEqual(net.secret_from_env("TEST_SWARM_KEY", dotenv=env), "scoped")
+                self.assertIsNone(net.secret_from_env("TEST_OTHER", dotenv=env))  # not from the env, not the file
+        self.assertEqual(asked, ["TEST_SWARM_KEY", "TEST_OTHER"])
 
     def test_the_local_reader_keeps_the_http_status_and_sends_headers(self):
         sent = {}

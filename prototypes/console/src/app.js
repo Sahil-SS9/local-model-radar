@@ -658,7 +658,7 @@
   };
 
   VIEWS.teams = (root) => {
-    const ROLE = { octacon: "Coding lead", quan: "QA lead", remii: "Research lead", ceecee: "Content lead", dezzy: "Design lead", wesker: "Ops and security", gojo: "Admin and inbox", light: "Knowledge librarian", mrhermagi: "Teaching", "misa-misa": "Voice intake", denji: "Governance", kensei: "Orchestration" };
+    const ROLE = {"coding": "Coding", "qa": "QA", "research": "Research", "content": "Content", "design": "Design", "ops": "Ops and security", "admin": "Admin and inbox", "knowledge": "Knowledge", "teaching": "Teaching", "voice": "Voice", "governance": "Governance", "orchestrator": "Orchestration"};
     const P = D.profiles || {}; const cands = D.families.filter((f) => f.fits && (f.status !== "reference" || (f.scores.overall && f.scores.overall.v >= 45))).sort((a, b) => (b.scores.overall?.v || 0) - (a.scores.overall?.v || 0)).slice(0, 9);
     const page = h(`<div class="page p-teams"><section class="panel"><div class="hd"><h2>Best local option per team</h2><span class="cap">Averages the purposes each lead's work needs, across models that fit our hardware</span></div><div class="bd scroll">
       ${Object.entries(P).map(([k, v]) => { const f = fam[v.best]; return `<div class="team"><div class="who"><b>${esc(k[0].toUpperCase() + k.slice(1))}</b><span>${esc(ROLE[k] || "")}</span></div><div class="best"><b>${f ? esc(clean(f.label)) : '<span class="muted">No scored option</span>'}</b><div class="needs">${(v.needs || []).map((p) => `<span class="chip" ${(v.no_source_yet || []).includes(p) ? 'style="border-style:dashed;opacity:.7" title="No benchmark source yet"' : ""}>${PL[p] || p}</span>`).join("")}</div></div>
