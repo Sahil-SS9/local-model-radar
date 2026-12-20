@@ -6,10 +6,11 @@ nothing is downloaded and nothing runs unless you turn the separate testing swit
 
 Built and maintained by Sahil Saghir ([Sahil-SS9](https://github.com/Sahil-SS9)).
 
-[![Model Radar: 349 new local models a week, five worth testing](docs/media/model-radar-preview.gif)](docs/media/model-radar-promo.mp4)
+[![Model Radar: 349 new local models a week, five worth testing](docs/media/model-radar-preview.gif)](https://github.com/Sahil-SS9/hermes-model-radar/raw/master/docs/media/model-radar-promo.mp4)
 
-**Watch the one-minute film:** [docs/media/model-radar-promo.mp4](docs/media/model-radar-promo.mp4). Every shot
-of the product is a real recording of the page; the music was made locally with ACE-Step 1.5 (MIT).
+**The one-minute film:** [download model-radar-promo.mp4](https://github.com/Sahil-SS9/hermes-model-radar/raw/master/docs/media/model-radar-promo.mp4)
+(11 MB). Every shot of the product is a real recording of the page; the music was made locally with ACE-Step 1.5
+(MIT).
 
 ## What it does
 
