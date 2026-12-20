@@ -1,16 +1,13 @@
 """HTTP fetching for public metadata APIs. GET only; no model files are ever downloaded."""
 import json
 import os
-import subprocess
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
 
 USER_AGENT = "Mozilla/5.0 (compatible; model-radar/0.1; reporting-only)"
 MAX_BYTES = 8_000_000
-HERMES_DOTENV = Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes") / ".env"
 # Our own model servers: the only hosts the radar may read over plain http (read-only GET of /v1/models).
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 
@@ -63,38 +60,20 @@ def _hermes_get_secret():
     return get_secret
 
 
-def secret_from_env(name, dotenv=None):
-    """The value of `name`: inside Hermes through its profile-scoped secret lookup (which also covers the profile's
-    .env); outside Hermes (a standalone daily run), from this process's environment, else from Hermes's .env file,
-    where Hermes resolves a provider's `api_key: ${NAME}`. Returned to the caller only; never logged or stored."""
+def secret_from_env(name):
+    """The value of the credential named `name`, only through Hermes's routes (catalog rule 11): inside Hermes,
+    its profile-scoped lookup, which also covers the profile's own .env and never hands one profile another's key;
+    outside Hermes (the daily job run as plain python), the variables that run was started with. Never read from
+    a file here; returned to the caller only, never logged or stored."""
     get_secret = _hermes_get_secret()
     if get_secret is not None:
         return get_secret(name) or None
-    value = os.environ.get(name)
-    if value:
-        return value
-    try:
-        lines = Path(dotenv or HERMES_DOTENV).read_text().splitlines()
-    except OSError:
-        return None
-    for line in lines:
-        key, sep, raw = line.strip().removeprefix("export ").partition("=")
-        if sep and key.strip() == name:
-            return raw.strip().strip('"').strip("'") or None
-    return None
+    return os.environ.get(name) or None
 
 
 def github_token_from_env():
-    """Optional: raises GitHub's rate limit. GITHUB_TOKEN, else GH_TOKEN (through secret_from_env's scoping), else the
-    logged-in gh CLI's token."""
-    token = secret_from_env("GITHUB_TOKEN") or secret_from_env("GH_TOKEN")
-    if token:
-        return token
-    try:
-        r = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return r.stdout.strip() or None if r.returncode == 0 else None
+    """Optional: GITHUB_TOKEN (else GH_TOKEN) raises GitHub's anonymous rate limit."""
+    return secret_from_env("GITHUB_TOKEN") or secret_from_env("GH_TOKEN")
 
 
 class Fetcher:

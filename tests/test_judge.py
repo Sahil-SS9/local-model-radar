@@ -194,35 +194,41 @@ class ServerLoginTests(unittest.TestCase):
 
 
 class SecretAndLocalReaderTests(unittest.TestCase):
-    def test_a_key_comes_from_the_hermes_env_file_when_it_is_not_in_the_environment(self):
-        """Outside Hermes (a standalone daily run): Hermes's own settings say api_key: ${EXAMPLE_SERVER_API_KEY}; the
-        radar resolves a name the same way."""
+    def test_outside_hermes_a_key_comes_only_from_the_runs_own_environment(self):
+        """A standalone daily run (plain python, no Hermes): the variables the run was started with, and nothing
+        read from a file (catalog rule 11: credentials never come from .env files or key files)."""
         with tempfile.TemporaryDirectory() as d, mock.patch.object(net, "_hermes_get_secret", lambda: None):
-            env = Path(d) / ".env"
-            env.write_text('# keys\nOTHER=1\nexport TEST_SWARM_KEY="from-file"\nTEST_PLAIN=plain\n')
-            with mock.patch.dict(os.environ, {"TEST_PLAIN": "from-env"}):
-                os.environ.pop("TEST_SWARM_KEY", None)
-                self.assertEqual(net.secret_from_env("TEST_SWARM_KEY", dotenv=env), "from-file")
-                self.assertEqual(net.secret_from_env("TEST_PLAIN", dotenv=env), "from-env")  # the environment wins
-                self.assertIsNone(net.secret_from_env("NOT_THERE", dotenv=env))
-            self.assertIsNone(net.secret_from_env("TEST_SWARM_KEY", dotenv=Path(d) / "missing.env"))
+            Path(d, ".env").write_text("TEST_FILE_ONLY=from-file\n")
+            with mock.patch.dict(os.environ, {"TEST_PLAIN": "from-env", "HOME": d, "HERMES_HOME": d}):
+                os.environ.pop("TEST_FILE_ONLY", None)
+                self.assertEqual(net.secret_from_env("TEST_PLAIN"), "from-env")
+                self.assertIsNone(net.secret_from_env("TEST_FILE_ONLY"))  # never read from the .env file
+                self.assertIsNone(net.secret_from_env("NOT_THERE"))
 
     def test_inside_hermes_a_key_comes_only_from_the_profile_scoped_lookup(self):
-        """Inside Hermes the profile-scoped lookup decides (catalog rule 11): the raw environment and the .env file
-        are never read around it, so one process serving several profiles cannot hand one profile another's key."""
+        """Inside Hermes the profile-scoped lookup decides (catalog rule 11): the raw environment is never read
+        around it, so one process serving several profiles cannot hand one profile another's key."""
         asked = []
 
         def scoped(name, default=None):
             asked.append(name)
             return {"TEST_SWARM_KEY": "scoped"}.get(name, default)
 
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(net, "_hermes_get_secret", lambda: scoped):
-            env = Path(d) / ".env"
-            env.write_text("TEST_OTHER=from-file\n")
-            with mock.patch.dict(os.environ, {"TEST_OTHER": "from-env"}):
-                self.assertEqual(net.secret_from_env("TEST_SWARM_KEY", dotenv=env), "scoped")
-                self.assertIsNone(net.secret_from_env("TEST_OTHER", dotenv=env))  # not from the env, not the file
+        with mock.patch.object(net, "_hermes_get_secret", lambda: scoped), \
+                mock.patch.dict(os.environ, {"TEST_OTHER": "from-env"}):
+            self.assertEqual(net.secret_from_env("TEST_SWARM_KEY"), "scoped")
+            self.assertIsNone(net.secret_from_env("TEST_OTHER"))  # not from the process environment
         self.assertEqual(asked, ["TEST_SWARM_KEY", "TEST_OTHER"])
+
+    def test_the_github_token_is_a_declared_variable_never_another_tools_login(self):
+        """No `gh auth token`: the radar reads only GITHUB_TOKEN or GH_TOKEN through the same lookup."""
+        with mock.patch.object(net, "_hermes_get_secret", lambda: None), \
+                mock.patch.dict(os.environ, {"GH_TOKEN": "gh-env"}, clear=False):
+            os.environ.pop("GITHUB_TOKEN", None)
+            self.assertEqual(net.github_token_from_env(), "gh-env")
+            os.environ.pop("GH_TOKEN", None)
+            self.assertIsNone(net.github_token_from_env())
+        self.assertNotIn("subprocess", Path(net.__file__).read_text())  # no CLI is run for a token
 
     def test_the_local_reader_keeps_the_http_status_and_sends_headers(self):
         sent = {}

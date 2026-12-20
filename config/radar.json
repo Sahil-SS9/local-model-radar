@@ -78,8 +78,8 @@
     "dispute_points": 10.0,
     "min_sources": 2,
     "cache_hours": 20,
-    "aa_key_file": "~/.config/model-radar/artificial-analysis.key",
     "credit": "Benchmark data includes Artificial Analysis (https://artificialanalysis.ai/), BenchLM and llm-stats.",
-    "one_source_gap": 15.0
+    "one_source_gap": 15.0,
+    "aa_key_env": "ARTIFICIAL_ANALYSIS_API_KEY"
   }
 }

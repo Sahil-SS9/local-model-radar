@@ -40,8 +40,10 @@ each machine you want judged against:
 
 Optional extras:
 
-- **Artificial Analysis**: put your key in the file named in `config/radar.json`
-  (`~/.config/model-radar/artificial-analysis.key` by default). No key: the radar reports that AA is off.
+- **Keys**: all optional, each read through Hermes's own secret lookup: `GITHUB_TOKEN` (raises GitHub's
+  rate limit), `ARTIFICIAL_ANALYSIS_API_KEY` (adds Artificial Analysis's scores; without it the radar says AA is
+  off) and `HF_TOKEN` (only for the optional testing downloads). Set them the way you set any Hermes key, for
+  example in your profile's `.env`. A standalone daily run outside Hermes reads them from its own environment.
 - **X accounts**: add handles on the Sources page; each is checked through X's public embed lookup, and every
   4 hours the radar copies the newest saved posts your own X scout already collected, if you run one.
 - **A community lookup**: point `community` in `config/watch.json` at any local command that prints
@@ -91,10 +93,12 @@ number they come from.
   embed lookup, only when you add an X account), and the `/v1/models` page of each model server you list
   (plain http only on 127.0.0.1/localhost; a redirect from your own server is refused, so a key never follows
   it elsewhere).
-- **Credentials:** it never stores a key. It reads, at run time, the environment variable you name for a server
-  (or that name from Hermes's own `.env`), `GITHUB_TOKEN`/`GH_TOKEN` (else `gh auth token`) to raise GitHub's
-  rate limit, and an optional Artificial Analysis key file. Each key is sent only to the host it belongs to.
-- **Commands it runs:** `gh auth token` (above); `hermes cron edit` on your "Model Radar daily" job, only when
+- **Credentials:** it never stores or reads a key file. Inside Hermes every key comes through Hermes's
+  profile-scoped secret lookup (`agent.secret_scope.get_secret`): the variable you name for each server, and the
+  optional `GITHUB_TOKEN`/`GH_TOKEN`, `ARTIFICIAL_ANALYSIS_API_KEY` and `HF_TOKEN`. A standalone daily run
+  outside Hermes reads the same names from its own environment. Each key is sent only to the host it belongs
+  to.
+- **Commands it runs:** `hermes cron edit` on your "Model Radar daily" job, only when
   you change the daily time or the phone alert in settings; the community lookup command, only if you set one
   up (ships off); and, only with the testing switch on, your own test-server launch command plus model
   downloads from Hugging Face into the folder you chose.

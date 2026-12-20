@@ -11,6 +11,10 @@ description: >
   including Hermes Mobile. Reporting only by default.
 tags: [models, local-ai, research, desktop]
 requires_hermes: ">=1.0.5"
+optional_env:          # each read through agent.secret_scope.get_secret; none is required
+  - GITHUB_TOKEN        # raises GitHub's anonymous rate limit
+  - ARTIFICIAL_ANALYSIS_API_KEY  # adds Artificial Analysis's scores
+  - HF_TOKEN            # only for the optional testing downloads
 provides_tools:
   - model_radar_model
   - model_radar_status

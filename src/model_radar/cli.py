@@ -60,12 +60,10 @@ def config_for(state):
 def run_radar(state, size_lookups=None):
     """One radar run into `state`; returns the summary text plus the request counts."""
     from model_radar import settings, x_accounts, x_collect
-    from model_radar.net import Fetcher, github_token_from_env
+    from model_radar.net import Fetcher, github_token_from_env, secret_from_env
     from model_radar.pipeline import run_once
     conf = config_for(state)
-    key_path = conf["radar"].get("benchmarks", {}).get("aa_key_file")
-    key_file = Path(os.path.expanduser(key_path)) if key_path else None
-    aa_key = key_file.read_text().strip() if key_file and key_file.is_file() else None
+    aa_key = secret_from_env(conf["radar"].get("benchmarks", {}).get("aa_key_env") or "ARTIFICIAL_ANALYSIS_API_KEY")
     fetch = Fetcher(pause_s=conf["radar"].get("request_pause_s", 0.2), github_token=github_token_from_env(),
                     aa_key=aa_key, local_hosts=settings.server_hosts(conf["slots"]))
     x_rows = x_info = None
