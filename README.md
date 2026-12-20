@@ -83,6 +83,27 @@ Recipe fit data: RigBase (getrigbase.com/data), CC BY 4.0; SparkBench; GPUwerk; 
 measurements; recipe pages from Mia's AI Lab (mia-ai.net). Benchmark rows are credited in-app next to every
 number they come from.
 
+## What it touches
+
+- **Network (read-only GETs):** huggingface.co (model and file listings), api.github.com (engine releases and
+  the accounts a GitHub user follows), Artificial Analysis, BenchLM, LLM Stats, SparkBench, GPUwerk, RigBase,
+  the NVIDIA developer forum and Mia's AI Lab (public benchmark and recipe pages), publish.x.com (X's public
+  embed lookup, only when you add an X account), and the `/v1/models` page of each model server you list
+  (plain http only on 127.0.0.1/localhost; a redirect from your own server is refused, so a key never follows
+  it elsewhere).
+- **Credentials:** it never stores a key. It reads, at run time, the environment variable you name for a server
+  (or that name from Hermes's own `.env`), `GITHUB_TOKEN`/`GH_TOKEN` (else `gh auth token`) to raise GitHub's
+  rate limit, and an optional Artificial Analysis key file. Each key is sent only to the host it belongs to.
+- **Commands it runs:** `gh auth token` (above); `hermes cron edit` on your "Model Radar daily" job, only when
+  you change the daily time or the phone alert in settings; the community lookup command, only if you set one
+  up (ships off); and, only with the testing switch on, your own test-server launch command plus model
+  downloads from Hugging Face into the folder you chose.
+- **Files:** writes only under `$HERMES_HOME/plugin-data/model-radar/` (settings with owner-only permissions,
+  a SQLite ledger, the page data). Reads `$HERMES_HOME/cron/jobs.json` to show the daily job, and, if you run
+  an X scout job, the posts file it already saved.
+- **Not done:** no hooks, no context injection into chats, no background work inside Hermes (the daily run is
+  a scheduled job you create), no telemetry, no self-updating, and nothing is posted anywhere.
+
 ## Licence
 
 MIT — see LICENCE.
