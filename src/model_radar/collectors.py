@@ -6,6 +6,7 @@ import subprocess
 import urllib.parse
 from datetime import datetime
 
+from model_radar.hostenv import child_env, hermes_home
 from model_radar.recipes import engine_of
 from model_radar.scores import recipe_family
 
@@ -296,6 +297,7 @@ def community_rows(spec, days):
     cmd = [str(part) for part in spec["command"]] + ["--days", str(days)]
     try:
         done = subprocess.run(cmd, cwd=spec.get("cwd"), capture_output=True, text=True,
+                              env=child_env({"HERMES_HOME": str(hermes_home())}),
                               timeout=spec.get("timeout_s", 120), check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"the community lookup could not run: {exc}") from exc

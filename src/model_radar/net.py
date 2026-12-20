@@ -1,4 +1,5 @@
 """HTTP fetching for public metadata APIs. GET only; no model files are ever downloaded."""
+import ipaddress
 import json
 import os
 import time
@@ -10,6 +11,55 @@ USER_AGENT = "Mozilla/5.0 (compatible; model-radar/0.1; reporting-only)"
 MAX_BYTES = 8_000_000
 # Our own model servers: the only hosts the radar may read over plain http (read-only GET of /v1/models).
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+
+
+def is_loopback(host):
+    """True for this machine only: localhost, 127.0.0.0/8 and ::1 (a name like 127.0.0.1.example is not)."""
+    if not host:
+        return False
+    if host.lower().rstrip(".") == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def server_url_problem(url):
+    """Why a model server's address is refused, or None: http(s) only, no user name or password in it (a key is
+    named by its variable instead), and plain http only for a server on this machine, so a key never crosses a
+    network in clear text."""
+    try:
+        parts = urllib.parse.urlsplit(str(url))
+        host = parts.hostname
+    except ValueError:
+        return "is not a valid address"
+    if parts.scheme not in ("http", "https") or not host:
+        return "must be an http(s) address that ends in /v1/models (the list of models it serves)"
+    if "@" in parts.netloc:
+        return "must not carry a user name or password: give the key's variable name in key_env instead"
+    if parts.scheme == "http" and not is_loopback(host):
+        return ("plain http is allowed only for a server on this machine (127.0.0.1, localhost, ::1): use https "
+                "for a server on another machine")
+    return None
+
+
+def web_url(url):
+    """An outside link the page may show: the address itself when it is http(s) with a host and no user name or
+    password, else None (javascript:, data:, relative and malformed links never reach the page)."""
+    if not isinstance(url, str):
+        return None
+    url = url.strip()
+    if not url or any(ord(c) < 33 or ord(c) == 127 for c in url):
+        return None
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in ("http", "https") or not host or "@" in parts.netloc:
+        return None
+    return url
 
 
 class FetchError(Exception):
@@ -128,8 +178,11 @@ class Fetcher:
     def get_local_json(self, url, headers=None):
         """Read-only GET to one of our own model servers (plain http allowed only for these hosts). An error answer
         keeps its HTTP status, so a server that asks for a key is not mistaken for one that is down."""
+        problem = server_url_problem(url)
+        if problem:
+            raise FetchError(f"refused server address: {problem}")
         parts = urllib.parse.urlsplit(url)
-        if parts.scheme not in ("http", "https") or parts.hostname not in self.local_hosts:
+        if parts.hostname not in self.local_hosts:
             raise FetchError(f"not one of our servers: {url}")
         self.calls += 1
         try:

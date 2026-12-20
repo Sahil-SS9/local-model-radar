@@ -11,13 +11,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from model_radar.hostenv import child_env, hermes_home  # noqa: F401  (hermes_home: callers import it from here)
 from model_radar.settings import CLOCK
 
 JOB_NAME = "Model Radar daily"
-
-
-def hermes_home():
-    return Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
 
 
 def _find(home):
@@ -102,7 +99,7 @@ def sync(home=None, daily_time=None, phone=None, run=subprocess.run, cmd=None):
     for edit in edits:
         try:
             r = run([*cmd, "cron", "edit", job["id"], *edit], capture_output=True, text=True, timeout=120,
-                    env={**os.environ, "HERMES_HOME": str(home)})
+                    env=child_env({"HERMES_HOME": str(home)}))
         except (OSError, subprocess.SubprocessError) as exc:
             return {"ok": False, "changed": False,
                     "message": f"Hermes could not be asked to change the daily job ({type(exc).__name__})"}

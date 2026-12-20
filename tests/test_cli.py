@@ -91,13 +91,13 @@ class SettingsReachTheRunTests(unittest.TestCase):
         s = st.defaults(load_config())
         st.apply(s, "x", "on")
         st.apply(s, "discord", "off")
-        s["machines"]["swarm"] = {"live": {"url": "http://10.0.0.5:8000/v1/models"}}
+        s["machines"]["swarm"] = {"live": {"url": "https://10.0.0.5:8000/v1/models"}}
         st.save(self.state / "settings.json", s, load_config())
         conf = config_for(self.state)
         self.assertTrue(conf["watch"]["x_enabled"])
         self.assertIsNone(discord_fetch_for(conf))
         self.assertEqual(next(m for m in conf["slots"] if m["id"] == "swarm")["live"]["url"],
-                         "http://10.0.0.5:8000/v1/models")
+                         "https://10.0.0.5:8000/v1/models")
 
     def test_the_posts_file_is_in_the_state_folder_unless_a_rehearsal_moves_it(self):
         from model_radar.x_collect import posts_path

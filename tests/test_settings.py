@@ -67,7 +67,7 @@ class ValidationTests(unittest.TestCase):
         p = self.problems()
         self.assertIn("ends in /v1/models", p["machines.swarm.live.url"])
         self.assertIn("name of the environment variable", p["machines.swarm.live.key_env"])
-        self.s["machines"]["swarm"] = {"live": {"url": "http://10.0.0.5:8000/v1/models", "key_env": "MY_SPARK_KEY"}}
+        self.s["machines"]["swarm"] = {"live": {"url": "https://10.0.0.5:8000/v1/models", "key_env": "MY_SPARK_KEY"}}
         self.assertEqual(self.problems(), {})
 
     def test_a_new_machine_needs_a_known_hardware_class_and_purposes(self):
@@ -99,19 +99,19 @@ class EffectiveConfigTests(unittest.TestCase):
     def test_settings_reach_the_radar(self):
         self.s["sources"]["x"].update(enabled=True, accounts=["@NewLab", "MiaAI_lab"])
         self.s["sources"]["discord"]["enabled"] = False
-        self.s["machines"]["swarm"] = {"live": {"url": "http://10.0.0.5:8000/v1/models"}, "incumbent": "Qwen5"}
+        self.s["machines"]["swarm"] = {"live": {"url": "https://10.0.0.5:8000/v1/models"}, "incumbent": "Qwen5"}
         self.s["machines"]["decision"] = {"removed": True}
         self.s["boxes"]["mac"] = {"label": "Mac Studio", "usable_gb": 180, "weights_gb": 150}
         self.s["machines"]["studio"] = {"label": "Mac Studio", "box": "mac", "modality": "llm",
                                         "purposes": {"overall": 1.0}, "incumbent": "Llama 5 70B",
-                                        "live": {"url": "http://studio.local:1234/v1/models"}}
+                                        "live": {"url": "https://studio.local:1234/v1/models"}}
         eff = st.effective(self.conf, self.s)
         ids = [m["id"] for m in eff["slots"]]
         self.assertNotIn("decision", ids)
         self.assertEqual(ids[-1], "studio")
         swarm = next(m for m in eff["slots"] if m["id"] == "swarm")
         self.assertEqual((swarm["live"]["url"], swarm["live"].get("key_env"), swarm["incumbent"]),
-                         ("http://10.0.0.5:8000/v1/models", "EXAMPLE_SERVER_API_KEY", "Qwen5"))  # unset fields kept
+                         ("https://10.0.0.5:8000/v1/models", "EXAMPLE_SERVER_API_KEY", "Qwen5"))  # unset fields kept
         self.assertEqual(eff["watch"]["x_handles"], ["NewLab", "MiaAI_lab"])
         self.assertTrue(eff["watch"]["x_enabled"])
         self.assertIs(eff["watch"]["community"]["enabled"], False)

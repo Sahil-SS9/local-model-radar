@@ -100,7 +100,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("the X scout's posts were not found", self.run_cli("settings")[1])
 
     def setup_testing(self):
-        for key, value in (("test-machine", "swarm"), ("test-server", "http://10.0.0.9:8090/v1/models"),
+        for key, value in (("test-machine", "swarm"), ("test-server", "https://10.0.0.9:8090/v1/models"),
                            ("test-downloads", "/srv/radar-tests"),
                            ("test-launch", "llama-server -m {model} --port {port} -ngl 99")):
             self.assertEqual(self.run_cli("set", key, value)[0], 0, key)
@@ -157,15 +157,15 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("no daily job", text)
 
     def test_a_machine_server_and_key_name_are_changed_with_the_same_rules(self):
-        code, _ = self.run_cli("machines", "set", "swarm", "server=http://10.0.0.5:8000/v1/models", "key=MY_KEY")
+        code, _ = self.run_cli("machines", "set", "swarm", "server=https://10.0.0.5:8000/v1/models", "key=MY_KEY")
         self.assertEqual(code, 0)
         swarm = self.saved()["machines"]["swarm"]
-        self.assertEqual(swarm["live"], {"url": "http://10.0.0.5:8000/v1/models", "key_env": "MY_KEY"})
+        self.assertEqual(swarm["live"], {"url": "https://10.0.0.5:8000/v1/models", "key_env": "MY_KEY"})
         code, text = self.run_cli("machines", "set", "swarm", "key=sk-abc-123")
         self.assertEqual(code, 2)
         self.assertIn("never the key itself", text)
         self.assertEqual(self.saved()["machines"]["swarm"]["live"]["key_env"], "MY_KEY")
-        self.assertIn("http://10.0.0.5:8000/v1/models", self.run_cli("machines")[1])
+        self.assertIn("https://10.0.0.5:8000/v1/models", self.run_cli("machines")[1])
         self.assertEqual(self.run_cli("machines", "set", "nope", "label=x")[0], 2)
 
     def test_status_reads_the_built_page(self):

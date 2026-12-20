@@ -24,6 +24,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from model_radar.hostenv import child_env
+from model_radar.net import server_url_problem
 from model_radar.testing import EngineError
 
 HF = "https://huggingface.co"
@@ -156,7 +158,7 @@ class LaunchEngine:
         if parts.netloc == "huggingface.co" and parts.scheme == "https":
             if self.hf_token:
                 hdrs["Authorization"] = f"Bearer {self.hf_token}"
-        elif parts.netloc in local - {""} and parts.scheme in ("http", "https"):
+        elif parts.netloc in local - {""} and not server_url_problem(url):
             if self.keys.get(parts.netloc):
                 hdrs["Authorization"] = f"Bearer {self.keys[parts.netloc]}"
         else:
@@ -300,7 +302,7 @@ class LaunchEngine:
         log = self.downloads / ".test-server.log"
         with log.open("w") as out:
             self._proc = self.popen(argv, shell=False, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                    start_new_session=True)
+                                    start_new_session=True, env=child_env())
         deadline = self.clock() + self.load_timeout
         while self.clock() < deadline:
             if self._proc.poll() is not None:

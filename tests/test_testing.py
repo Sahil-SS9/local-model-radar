@@ -76,7 +76,7 @@ class Base(unittest.TestCase):
 
     def configure(self, **testing_settings):
         s = st.defaults(self.conf)
-        s["testing"].update({"machine": "swarm", "server": {"url": "http://10.0.0.9:8090/v1/models"},
+        s["testing"].update({"machine": "swarm", "server": {"url": "https://10.0.0.9:8090/v1/models"},
                              "downloads": "/srv/radar-tests", "baseline_repo": "org/Incumbent-35B-GGUF",
                              "launch": "llama-server -m {model} --port {port} -ngl 99"}, **testing_settings)
         st.save(self.state / "settings.json", s, self.conf)

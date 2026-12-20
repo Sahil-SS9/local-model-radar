@@ -4,6 +4,10 @@
   const D = window.RADAR;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Outside links come from scraped pages: only an http(s) address with a host and no user name or password may become
+  // a link ("#" otherwise), so a javascript: or data: link in the data can never run (catalog review, 20/12).
+  const webUrl = (u) => { const s = String(u ?? "").trim(); if (!/^https?:\/\/[^\s/?#@]+/i.test(s) || /[\u0000-\u0020\u007f]/.test(s)) return "#";
+    try { const p = new URL(s); return (p.protocol === "http:" || p.protocol === "https:") && !p.username && !p.password ? s : "#"; } catch { return "#"; } };
   const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("radar." + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("radar." + k, JSON.stringify(v)); } catch {} } };
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -435,7 +439,7 @@
       <span><span class="chip">${REL[v.relation] || v.relation}</span></span><span class="fmts">${v.formats.slice(0, 2).map((f) => `<span class="chip">${esc(f.toUpperCase())}</span>`).join("")}</span>
       <span class="t2" style="font-size:12px">${fitText(v)}</span><span class="sig">♥ ${fmtK(v.likes)} · ↓ ${fmtK(v.downloads)}</span>
       <span class="why"><b class="st-${stKey(v.verdict)}" style="font-weight:600">${STATUS[v.verdict]}.</b> ${esc(say((v.reasons || []).slice(-1)[0]))}</span>
-      <span style="display:flex;gap:4px;justify-content:flex-end"><a class="iconbtn" href="${esc(v.url)}" target="_blank" rel="noopener" title="Open on Hugging Face">${ICON.out}</a></span></div>`;
+      <span style="display:flex;gap:4px;justify-content:flex-end"><a class="iconbtn" href="${esc(webUrl(v.url))}" target="_blank" rel="noopener" title="Open on Hugging Face">${ICON.out}</a></span></div>`;
   }
   const BOXN = { spark: "One Spark", spark_pair: "Both Sparks", rig_single: "One 3090", rig_dual: "Both 3090s", "more-sparks": "Three or more Sparks", "other-hw": "Other hardware", none: "Hardware not stated" };
   const BOXS = { spark: "1 Spark", spark_pair: "2 Sparks", rig_single: "1× 3090", rig_dual: "2× 3090", "more-sparks": "3+ Sparks", "other-hw": "Other", none: "Not stated" };
@@ -483,7 +487,7 @@
             <span class="setup">${esc([r.quant, r.spec].filter(Boolean).join(" · ") || "-")}</span>
             <span>${speedBar(r.tok_s, max, !r.measured)}</span>
             <span class="mdl"><b title="${esc(r.familyLabel || "")}">${esc(r.familyLabel || "-")}</b>${r.status === "running" ? '<i class="st-current">we run it</i>' : r.status === "watch" ? '<i class="st-watch">on watch</i>' : ""}</span>
-            <span style="display:flex;justify-content:flex-end"><a class="iconbtn" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open the source">${ICON.out}</a></span></div>`).join("")}
+            <span style="display:flex;justify-content:flex-end"><a class="iconbtn" href="${esc(webUrl(r.url))}" target="_blank" rel="noopener" title="Open the source">${ICON.out}</a></span></div>`).join("")}
           ${items.length > lim ? `<button class="more" data-more="r:${k}">Show ${items.length - lim} more</button>` : ""}</details>`;
       }).join("") || '<div class="empty"><b>No recipes match</b>Clear a filter to see more.</div>';
       $("#rcount").textContent = `${rows.length} of ${R.length} recipes and results`;
@@ -506,9 +510,9 @@
       <dl class="kv"><dt>Source</dt><dd>${esc(r.site)}${r.unverified ? " (marked unverified by the source)" : ""}</dd><dt>Model</dt><dd>${esc(r.model || r.familyLabel || "-")}</dd><dt>Engine</dt><dd>${esc(r.engine || "not stated")}</dd>
       <dt>Setup</dt><dd>${esc([r.quant, r.spec].filter(Boolean).join(" · ") || "not stated")}${r.bits ? ` <span class="muted">(about ${r.bits} bits per weight)</span>` : ""}</dd><dt>Measured speed</dt><dd class="num">${r.tok_s != null ? r.tok_s.toFixed(1) + " tok/s" + (r.measured ? "" : " (claimed in free text, not measured)") : "not measured"}</dd>
       ${r.created ? `<dt>Date</dt><dd>${esc(r.created)}</dd>` : ""}${r.stars ? `<dt>Stars / likes</dt><dd class="num">${fmt(r.stars)}</dd>` : ""}${r.note ? `<dt>Notes</dt><dd>${esc(r.note)}</dd>` : ""}
-      ${r.source_url ? `<dt>Original source</dt><dd><a href="${esc(r.source_url)}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(r.source_url.slice(0, 80))}</a></dd>` : ""}</dl>
+      ${r.source_url ? `<dt>Original source</dt><dd><a href="${esc(webUrl(r.source_url))}" target="_blank" rel="noopener" style="text-decoration:underline">${esc(r.source_url.slice(0, 80))}</a></dd>` : ""}</dl>
       <p class="muted" style="font-size:12px">A speed holds for that source's quant, decoding and context settings. Compare like with like before switching anything.</p>`;
-    const d = sheet(r.title, esc(r.site), [{ id: "recipe", label: "Recipe", html: body }], `<a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open the recipe ${ICON.out}</a>${f ? `<button class="btn" data-fam="${f.family}">Open ${esc(short(clean(f.label), 20))}</button>` : ""}`);
+    const d = sheet(r.title, esc(r.site), [{ id: "recipe", label: "Recipe", html: body }], `<a class="btn primary" href="${esc(webUrl(r.url))}" target="_blank" rel="noopener">Open the recipe ${ICON.out}</a>${f ? `<button class="btn" data-fam="${f.family}">Open ${esc(short(clean(f.label), 20))}</button>` : ""}`);
     const fb = d.querySelector("[data-fam]"); if (fb) fb.addEventListener("click", () => { closeTop(); setTimeout(() => peekFamily(fb.dataset.fam), 380); });
     openLayer(d);
   }
@@ -543,7 +547,7 @@
       const groups = {}; r.other.forEach((o) => (groups[o.why] = groups[o.why] || []).push(o.tok_s));
       const apart = r.other.length ? `Set apart: ${Object.entries(groups).map(([why, v]) => `${v.length} result${v.length > 1 ? "s" : ""} (${v.map((x) => (+x).toFixed(1)).join(", ")} tok/s): ${esc(why)}`).join("; ")}` : "";
       return `${i === firstAlt && i > 0 ? '<div class="altlbl">Alternatives, fastest first</div>' : ""}<div class="wrow ${r.engine_ours ? "ours" : ""} ${r.below_floor ? "low" : ""}" title="${esc(setup)}">
-        <div class="l1"><span class="en">${esc(r.engine)}</span>${label}${b ? speedBar(b.tok_s, max) : '<span class="muted small">no comparable result</span>'}${b && b.url ? `<a class="iconbtn" href="${esc(b.url)}" target="_blank" rel="noopener" title="Open the result">${ICON.out}</a>` : "<span></span>"}</div>
+        <div class="l1"><span class="en">${esc(r.engine)}</span>${label}${b ? speedBar(b.tok_s, max) : '<span class="muted small">no comparable result</span>'}${b && b.url ? `<a class="iconbtn" href="${esc(webUrl(b.url))}" target="_blank" rel="noopener" title="Open the result">${ICON.out}</a>` : "<span></span>"}</div>
         <div class="l2"><span class="setup">${esc(setup) || "setup not stated"}</span><span class="muted">${r.results} result${r.results > 1 ? "s" : ""}</span></div>
         ${pairTxt ? `<div class="l3 pairl">${pairTxt}</div>` : ""}${apart ? `<div class="l3 muted">${apart}</div>` : ""}</div>`;
     }).join("");
@@ -560,7 +564,7 @@
       const ours = (D.engine_catalogue || []).filter((e) => (e.in_use || []).includes(s.id));
       const w = s.engines; const famLabel = famName(w.family);
       const card = h(`<section class="panel engcard"><div class="hd" style="flex-wrap:wrap"><h2>${esc(s.label)}</h2><span class="cap" style="flex-basis:100%">Runs ${esc(incName(s))} · measured on ${esc(BOXN[s.box] || s.box)} with ${esc(famLabel)}${w.load === "many" ? " · many at once" : ""}</span></div><div class="bd">
-        <div class="ours">${ours.map((e) => `<div class="engline"><b>${esc(e.name)}</b><span>${relBadge(e.github)}</span><a class="iconbtn" href="${esc((e.github || {}).url || "https://github.com/" + e.repo)}" target="_blank" rel="noopener" title="Open on GitHub">${ICON.out}</a></div>`).join("")}</div>
+        <div class="ours">${ours.map((e) => `<div class="engline"><b>${esc(e.name)}</b><span>${relBadge(e.github)}</span><a class="iconbtn" href="${esc(webUrl((e.github || {}).url || "https://github.com/" + e.repo))}" target="_blank" rel="noopener" title="Open on GitHub">${ICON.out}</a></div>`).join("")}</div>
         ${engineCardBody(s)}${untried(s, w.rows)}<p class="note">Quants, speculative decoding and prompts differ between results: open the source before switching anything.</p></div></section>`);
       $("#engtop", page).append(card);
     }
@@ -650,9 +654,9 @@
         return `<div class="arow"><div class="nm"><b>${esc(e.name)}</b><span>${esc(e.repo)}${g.stars ? " · ★ " + fmt(g.stars) : ""}</span></div><span class="why" title="${esc(e.why || "")}">${esc(e.why || "")}</span>
           <span class="fmts">${(e.runs_on || []).map((x) => `<span class="chip">${x === "spark" ? "Spark" : x === "3090" ? "3090" : esc(x)}</span>`).join("") || '<span class="muted">not stated</span>'}</span>
           <span>${relBadge(g)}</span><span class="t2">${ev ? `${ev.recipes} recipe${ev.recipes > 1 ? "s" : ""}${best ? "<br><span class='muted'>" + best + "</span>" : ""}` : '<span class="muted">none yet</span>'}</span>
-          <a class="iconbtn" href="${esc(g.url || "https://github.com/" + e.repo)}" target="_blank" rel="noopener" title="Open on GitHub">${ICON.out}</a></div>`; }).join(""); }).join("");
+          <a class="iconbtn" href="${esc(webUrl(g.url || "https://github.com/" + e.repo))}" target="_blank" rel="noopener" title="Open on GitHub">${ICON.out}</a></div>`; }).join(""); }).join("");
     const un = D.engines_untracked || [];
-    $("#untracked", page).innerHTML = un.length ? un.map((u) => `<div class="lrow" style="--c:var(--accent-2)"><span class="edge"></span><div style="min-width:0"><div class="t">${esc(u.name)}</div><div class="m">${u.recipes} recipe${u.recipes > 1 ? "s" : ""} on ${esc(u.boxes.map((b) => BOXN[b] || b).join(", "))}</div></div><div class="acts"><a class="iconbtn" href="${esc(u.example)}" target="_blank" rel="noopener" title="Open an example">${ICON.out}</a></div></div>`).join("")
+    $("#untracked", page).innerHTML = un.length ? un.map((u) => `<div class="lrow" style="--c:var(--accent-2)"><span class="edge"></span><div style="min-width:0"><div class="t">${esc(u.name)}</div><div class="m">${u.recipes} recipe${u.recipes > 1 ? "s" : ""} on ${esc(u.boxes.map((b) => BOXN[b] || b).join(", "))}</div></div><div class="acts"><a class="iconbtn" href="${esc(webUrl(u.example))}" target="_blank" rel="noopener" title="Open an example">${ICON.out}</a></div></div>`).join("")
       : '<div class="empty"><b>Nothing new</b>Every engine named in recipes is already tracked.</div>';
     return page;
   }
@@ -816,7 +820,7 @@
     if (!rows.length) return `<p class="muted small">No measured result for this model on ${esc(BOXN[box] || "our hardware")} yet.</p>`;
     const max = Math.max(1, ...rows.map((r) => r.tok_s || 0));
     return `<div class="stable"><div class="shead"><span>Where</span><span>Engine</span><span>Setup</span><span>Speed</span><span>Conditions</span><span></span></div>${rows.map((r) => `<div class="srow"><span>${esc(BOXS[firstBox(r)] || "")}</span><span>${esc(r.engine || "not stated")}</span><span class="setup" title="${esc([r.quant, r.spec].filter(Boolean).join(" · "))}">${esc([r.quant, r.spec].filter(Boolean).join(" · ") || "-")}</span>
-      <span>${speedBar(r.tok_s, max, !r.measured)}</span><span class="cond">${esc(conditionText(r))}</span><a class="iconbtn" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open the source">${ICON.out}</a></div>`).join("")}</div>`;
+      <span>${speedBar(r.tok_s, max, !r.measured)}</span><span class="cond">${esc(conditionText(r))}</span><a class="iconbtn" href="${esc(webUrl(r.url))}" target="_blank" rel="noopener" title="Open the source">${ICON.out}</a></div>`).join("")}</div>`;
   }
   function conditionText(r) {
     const c = [];
@@ -856,7 +860,7 @@
     const measured = rs.filter((r) => r.measured && r.tok_s != null).sort((a, b) => b.tok_s - a.tok_s);
     const tabs = [{ id: "verdict", label: "Verdict", html: familyVerdict(f) }, { id: "scores", label: "Scores", count: Object.keys(f.scores).length, html: scoresPane(f) },
       { id: "speed", label: "Speed", count: measured.length, html: speedTable(measured, null) }, { id: "variants", label: "Variants", count: vs.length, html: variantsPane(vs) },
-      { id: "recipes", label: "Recipes", count: rs.length, html: rs.length ? `<ul class="facts">${rs.map((r) => `<li><b>${esc(r.boxes.map((b) => BOXS[b] || b).join(", ") || "-")}</b> <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a> <span class="muted">${esc(r.site)}</span></li>`).join("")}</ul>` : '<p class="muted small">No published recipe yet.</p>' }];
+      { id: "recipes", label: "Recipes", count: rs.length, html: rs.length ? `<ul class="facts">${rs.map((r) => `<li><b>${esc(r.boxes.map((b) => BOXS[b] || b).join(", ") || "-")}</b> <a href="${esc(webUrl(r.url))}" target="_blank" rel="noopener">${esc(r.title)}</a> <span class="muted">${esc(r.site)}</span></li>`).join("")}</ul>` : '<p class="muted small">No published recipe yet.</p>' }];
     const d = sheet(clean(f.label), `${STATUS[f.status] || f.status}${f.repo ? " · " + esc(f.repo) : f.example ? " · e.g. " + esc(f.example) : ""}`, tabs, `<button class="btn" data-cmp="${key}">${S.compare.includes(key) ? "In compare" : "Add to compare"}</button><a class="btn ghost" href="#/leaderboard/table" data-close2>Open in table</a>`);
     d.querySelectorAll("[data-v]").forEach((r) => r.addEventListener("click", () => { closeTop(); setTimeout(() => peekVariant(r.dataset.v), 380); }));
     d.querySelector("[data-cmp]").addEventListener("click", (e) => { addCompare(key); e.currentTarget.textContent = "In compare"; });
@@ -872,7 +876,7 @@
     const tabs = [{ id: "verdict", label: "Verdict", html: `<div>${pill(v.verdict)} <span class="chip">${REL[v.relation]}</span> ${v.formats.map((x) => `<span class="chip">${esc(x.toUpperCase())}</span>`).join(" ")}</div>${facts}` },
       { id: "scores", label: f ? "Scores (as " + short(clean(f.label), 18) + ")" : "Scores", html: part ? '<p class="muted small">Part of a model, so it never borrows the whole model\'s scores.</p>' : scoresPane(f) }];
     if (f) tabs.push({ id: "model", label: "Model facts", html: familyVerdict(f) });
-    openLayer(sheet(v.name, `${esc(v.author)} · ${esc(v.task || "")}`, tabs, `${markBtns(v.id)}<a class="btn primary" href="${esc(v.url)}" target="_blank" rel="noopener">Open on Hugging Face ${ICON.out}</a>${f ? `<button class="btn" data-cmpv="${f.family}">Add ${esc(short(clean(f.label), 16))} to compare</button>` : ""}`));
+    openLayer(sheet(v.name, `${esc(v.author)} · ${esc(v.task || "")}`, tabs, `${markBtns(v.id)}<a class="btn primary" href="${esc(webUrl(v.url))}" target="_blank" rel="noopener">Open on Hugging Face ${ICON.out}</a>${f ? `<button class="btn" data-cmpv="${f.family}">Add ${esc(short(clean(f.label), 16))} to compare</button>` : ""}`));
     const b = $(".drawer:last-of-type [data-cmpv]"); b && b.addEventListener("click", () => { addCompare(b.dataset.cmpv); b.textContent = "In compare"; });
   }
   function slotOptions(s) {
@@ -950,7 +954,7 @@
   function palette() {
     const items = [...NAV.flatMap((n) => [{ k: "Page", t: n.label, go: () => go(n.id) }, ...(n.subs || []).map(([id, l]) => ({ k: "Page", t: `${n.label} · ${l}`, go: () => go(n.id, id) }))]),
       ...D.families.map((f) => ({ k: STATUS[f.status], t: clean(f.label), go: () => peekFamily(f.family) })), ...D.variants.map((v) => ({ k: REL[v.relation], t: v.id, go: () => peekVariant(v.id) })),
-      ...D.recipesAll.map((r) => ({ k: "Recipe", t: r.title, go: () => window.open(r.url, "_blank", "noopener") }))];
+      ...D.recipesAll.map((r) => ({ k: "Recipe", t: r.title, go: () => { if (webUrl(r.url) !== "#") window.open(webUrl(r.url), "_blank", "noopener"); } }))];
     const p = h(`<div class="palette" role="dialog" aria-modal="true" aria-label="Search"><div class="pin">${ICON.search}<input spellcheck="false" autocomplete="off" placeholder="Search pages, models, variants and recipes" aria-label="Search"><kbd>Esc</kbd></div><ul role="listbox"></ul></div>`);
     let sel = 0, res = [];
     const draw = (q) => { q = q.toLowerCase(); res = (q ? items.filter((i) => i.t.toLowerCase().includes(q)) : items.filter((i) => i.k === "Page")).slice(0, 40); sel = 0;

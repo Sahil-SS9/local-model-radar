@@ -40,7 +40,8 @@ The shipped machine list holds examples. On the settings page (Sources / Machine
 each machine you want judged against:
 
 - its slot (a GPU box, a pair, worker roles) and, if you run a model server, the address of its `/v1/models`
-  page (read-only GET; the radar never changes a server's state);
+  page (read-only GET; the radar never changes a server's state). Plain http works for a server on this
+  machine; a server on another machine needs https (for example behind a reverse proxy or Tailscale Serve);
 - API keys are never typed into the plugin: give the name of an environment variable (like
   `EXAMPLE_SERVER_API_KEY`) and the radar reads the value itself, at run time, and sends it only to that server.
 
@@ -101,8 +102,9 @@ number they come from.
   the accounts a GitHub user follows), Artificial Analysis, BenchLM, LLM Stats, SparkBench, GPUwerk, RigBase,
   the NVIDIA developer forum and Mia's AI Lab (public benchmark and recipe pages), publish.x.com (X's public
   embed lookup, only when you add an X account), and the `/v1/models` page of each model server you list
-  (plain http only on 127.0.0.1/localhost; a redirect from your own server is refused, so a key never follows
-  it elsewhere).
+  (plain http only for a server on this machine: 127.0.0.1, localhost or ::1; any other server needs https, and
+  an address carrying a user name or password is refused; a redirect from your own server is refused, so a key
+  never follows it elsewhere). Links collected from these sites reach the page only as http(s) addresses.
 - **Credentials:** it never stores or reads a key file. Inside Hermes every key comes through Hermes's
   profile-scoped secret lookup (`agent.secret_scope.get_secret`): the variable you name for each server, and the
   optional `GITHUB_TOKEN`/`GH_TOKEN`, `ARTIFICIAL_ANALYSIS_API_KEY` and `HF_TOKEN`. A standalone daily run
@@ -111,10 +113,12 @@ number they come from.
 - **Commands it runs:** `hermes cron edit` on your "Model Radar daily" job, only when
   you change the daily time or the phone alert in settings; the community lookup command, only if you set one
   up (ships off); and, only with the testing switch on, your own test-server launch command plus model
-  downloads from Hugging Face into the folder you chose.
+  downloads from Hugging Face into the folder you chose. Every command it runs gets a minimal environment
+  (path, home, locale, temp folder, GPU selection and Model Radar's own settings, plus HERMES_HOME where Hermes
+  needs it): no API keys, tokens or Hermes run settings such as approval mode ever reach a child process.
 - **Files:** writes only under `$HERMES_HOME/plugin-data/model-radar/` (settings with owner-only permissions,
-  a SQLite ledger, the page data). Reads `$HERMES_HOME/cron/jobs.json` to show the daily job, and, if you run
-  an X scout job, the posts file it already saved.
+  a SQLite ledger, the page data). Reads the active profile's `cron/jobs.json` to show the daily job, and, if you
+  run an X scout job, the posts file it already saved.
 - **Not done:** no hooks, no context injection into chats, no background work inside Hermes (the daily run is
   a scheduled job you create), no telemetry, no self-updating, and nothing is posted anywhere.
 

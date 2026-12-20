@@ -9,6 +9,7 @@ import html as htmlmod
 import re
 import urllib.parse
 
+from model_radar.net import web_url
 from model_radar.scores import LABEL_BITS, family_key, recipe_family
 
 GH_API = "https://api.github.com"
@@ -218,6 +219,7 @@ def _title_family(title):
 def _item(source, site, key, title, url, *, boxes, model=None, engine=None, quant=None, tok_s=None, spec=None,
           created_at=None, author=None, stars=None, source_url=None, unverified=None, note=None, cond=None, gpu=None,
           agg=None):
+    url, source_url = web_url(url), web_url(source_url)  # only http(s) links reach the ledger and page
     fam = family_key(model) if model else recipe_family((title or "").split("/")[-1])
     quant = quant or quant_of(title)
     cond = cond or {"concurrency": None, "single_stream": None, "prompt": None, "test_context": None,
@@ -311,7 +313,8 @@ def gpuwerk(html, base="https://gpuwerk.com/docs/benchmarks/"):
             cells = _cells(row)
             if len(cells) < len(head):
                 continue
-            links = [urllib.parse.urljoin(base, h) for h in re.findall(r'href="([^"]+)"', row)]
+            links = [u for u in (web_url(urllib.parse.urljoin(base, htmlmod.unescape(h)))
+                                 for h in re.findall(r'href="([^"]+)"', row)) if u]
             name, engine = cells[0], cells[col["engine"]]
             tok = tok_s_of(cells[tok_col] + " tok/s") if tok_col is not None else None
             date = cells[col["date"]] if "date" in col else None

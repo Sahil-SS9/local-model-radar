@@ -158,7 +158,7 @@ class PluginApiTests(unittest.TestCase):
 
     def configure_testing(self):
         s = self.client.get("/api/plugins/model-radar/settings").json()["settings"]
-        s["testing"].update(machine="swarm", server={"url": "http://10.0.0.9:8090/v1/models"},
+        s["testing"].update(machine="swarm", server={"url": "https://10.0.0.9:8090/v1/models"},
                             downloads="/srv/radar-tests", launch="llama-server -m {model} --port {port}")
         self.assertTrue(self.client.put("/api/plugins/model-radar/settings", json=s).json()["ok"])
 

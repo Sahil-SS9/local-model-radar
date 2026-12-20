@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(HERE.parent))
 import build_data  # noqa: E402  (prototypes/build_data.py: families, slots, bands, timeline)
 from model_radar.config import load_config  # noqa: E402
+from model_radar.net import web_url  # noqa: E402
 from model_radar.recipes import _engine, engine_of, quant_bits, quant_of  # noqa: E402
 from model_radar.scores import family_key, is_partial, recipe_family, size_from_name  # noqa: E402
 from model_radar.types import TYPES, model_type  # noqa: E402
@@ -36,6 +37,20 @@ def formats_of(item):
     text = (item.get("id") or "").lower() + " " + " ".join(t.lower() for t in item.get("tags") or [])
     found = [f for f in FORMATS if f in text]
     return found or ["safetensors"]
+
+
+LINK_FIELDS = {"url", "source_url", "example", "html_url"}  # the fields the page draws as links
+
+
+def web_links_only(node):
+    """Every link field in the page data, at any depth, keeps only an http(s) address (net.web_url); anything else
+    becomes null, so a scraped javascript: or data: link can never become a link on the page."""
+    if isinstance(node, dict):
+        return {k: (web_url(v) if k in LINK_FIELDS and isinstance(v, str) else web_links_only(v))
+                for k, v in node.items()}
+    if isinstance(node, list):
+        return [web_links_only(v) for v in node]
+    return node
 
 
 def main(state_dir, out_path):
@@ -151,7 +166,8 @@ def main(state_dir, out_path):
         "window": f"{run['since'][:10]} to {gen.strftime('%Y-%m-%d')}", "people": run.get("people") or [],
         "x": run.get("x") or [], "forwards": run.get("forwards") or [],
     })
-    Path(out_path).write_text("window.RADAR = " + json.dumps(data, default=list, separators=(",", ":")) + ";\n")
+    data = web_links_only(json.loads(json.dumps(data, default=list)))
+    Path(out_path).write_text("window.RADAR = " + json.dumps(data, separators=(",", ":")) + ";\n")
     print(json.dumps({"variants": len(variants), "groups": len(groups), "recipes": len(recipes),
                       "families": len(data["families"]), "bytes": Path(out_path).stat().st_size}))
 

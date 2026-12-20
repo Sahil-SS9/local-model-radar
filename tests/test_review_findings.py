@@ -78,7 +78,7 @@ class StateBase(unittest.TestCase):
 
     def set_up_testing(self):
         s = st.defaults(self.conf)
-        s["testing"].update(machine="swarm", server={"url": "http://10.0.0.9:8090/v1/models"},
+        s["testing"].update(machine="swarm", server={"url": "https://10.0.0.9:8090/v1/models"},
                             downloads="/srv/radar-tests", launch="llama-server -m {model} --port {port}")
         st.save(self.path, s, self.conf)
         self.assertTrue(testing.switch(self.state, self.conf, True)["ok"])

@@ -12,6 +12,7 @@ import urllib.parse
 from pathlib import Path
 
 from model_radar import files
+from model_radar.net import server_url_problem
 from model_radar.scores import PURPOSE_UNITS
 
 VERSION = 1
@@ -113,8 +114,10 @@ def _check_live(live, where, add):
         add(f"{where}.{key}", "is not a server setting")
     url = live.get("url")
     if url is not None:
-        parts = urllib.parse.urlsplit(str(url))
-        if parts.scheme not in ("http", "https") or not parts.hostname or not parts.path.endswith("/v1/models"):
+        problem = server_url_problem(url)
+        if problem:
+            add(f"{where}.url", problem)
+        elif not urllib.parse.urlsplit(str(url)).path.endswith("/v1/models"):
             add(f"{where}.url", "must be an http(s) address that ends in /v1/models (the list of models it serves)")
     key_env = live.get("key_env")
     if key_env not in (None, "") and not _key_name(key_env):
@@ -313,7 +316,8 @@ def effective(conf, s):
 
 def server_hosts(slots):
     """The hosts of the machines' model servers: the only places the radar's server check may call."""
-    return {urllib.parse.urlsplit(m["live"]["url"]).hostname for m in slots if (m.get("live") or {}).get("url")}
+    return {urllib.parse.urlsplit(m["live"]["url"]).hostname for m in slots
+            if (m.get("live") or {}).get("url") and not server_url_problem(m["live"]["url"])}
 
 
 def choices(conf, s):

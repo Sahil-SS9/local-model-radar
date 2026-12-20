@@ -16,6 +16,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from model_radar.hostenv import child_env
 from model_radar import surface
 from model_radar.config import ROOT
 
@@ -40,7 +41,7 @@ def first_error(text):
 def build_page(state, out):
     """Build the review page from the state folder's latest run."""
     r = subprocess.run([sys.executable, str(BUILDER), str(state), str(out)], capture_output=True, text=True,
-                       timeout=600)
+                       timeout=600, env=child_env())
     if r.returncode != 0:
         raise StepFailed("build", first_error(r.stderr or r.stdout)[:300] or f"builder exited {r.returncode}")
 

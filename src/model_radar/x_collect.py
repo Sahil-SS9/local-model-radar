@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from model_radar import files
-from model_radar.schedule import hermes_home
+from model_radar.hostenv import hermes_home
 
 SCOUT_JOB = "x-manager-quote-scout"
 OUTPUT = Path("content_engine") / "data" / "x_scout_candidates.json"

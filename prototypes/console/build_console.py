@@ -12,6 +12,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from model_radar.hostenv import child_env  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 # Optional: a folder holding the OFL .woff2 files below (any depth). Without it, or for a face it lacks, the page
 # uses the system font stacks app.css names after each face, so a fresh install builds the page unchanged.
@@ -63,7 +66,8 @@ def main(state_dir, out_dir):
     (out / "fonts.css").write_text("\n".join(faces) + "\n")
     for f in ("index.html", "app.css", "app.js", "fx.js", "scope.js", "charts.js"):
         shutil.copy2(HERE / "src" / f, out / f)
-    subprocess.run([sys.executable, str(HERE / "build_console_data.py"), state_dir, str(out / "data.js")], check=True)
+    subprocess.run([sys.executable, str(HERE / "build_console_data.py"), state_dir, str(out / "data.js")], check=True,
+                   env=child_env())
     build = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     html = (out / "index.html").read_text()
     html = html.replace('href="app.css"', f'href="app.css?b={build}"').replace('src="app.js"', f'src="app.js?b={build}"')
