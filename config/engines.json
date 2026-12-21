@@ -1,5 +1,5 @@
 {
-  "_note": "Inference engines the radar tracks: what each machine runs (from slots.json 'engine', plus 'in_use' here) and alternatives worth weighing. 'runs_on' lists hardware with published evidence or vendor support; recipes add measured speeds. Sahil 18/12: visibility of engines we do not use, to weigh them up.",
+  "_note": "Inference engines the radar tracks: what each machine runs (from slots.json 'engine', plus 'in_use' here) and alternatives worth weighing. 'runs_on' lists hardware with published evidence or vendor support; recipes add measured speeds. Engines you do not run are listed too, so you can weigh them up.",
   "engines": [
     {
       "name": "vLLM",
@@ -9,7 +9,7 @@
         "spark",
         "3090"
       ],
-      "why": "Spark 1 (swarm) runs on it. Strong batching for many agents at once; NVFP4 on the Sparks."
+      "why": "Strong batching for many agents at once; NVFP4 on DGX Spark (GB10)."
     },
     {
       "name": "TensorFold",
@@ -18,7 +18,7 @@
       "runs_on": [
         "spark"
       ],
-      "why": "Spark 2 runs GLM-5.3-Flash on it (Mia's recipes). Zig/CUDA engine tuned for GB10; serves EXL3 and NVFP4."
+      "why": "Zig/CUDA engine tuned for GB10; serves EXL3 and NVFP4 (used in Mia's AI Lab recipes)."
     },
     {
       "name": "llama.cpp",
@@ -28,7 +28,7 @@
         "spark",
         "3090"
       ],
-      "why": "Both 3090s run on it (GPU0 through Turbofit). GGUF everywhere; also runs on the Sparks."
+      "why": "GGUF everywhere, from consumer GPUs to DGX Spark; the widest model and quant support."
     },
     {
       "name": "Turbofit",
@@ -37,7 +37,7 @@
       "runs_on": [
         "3090"
       ],
-      "why": "Our adaptive llama.cpp provider on the rig."
+      "why": "Adaptive llama.cpp provider for Hermes Agent."
     },
     {
       "name": "SGLang",
@@ -165,7 +165,7 @@
       "repo": "SYSTRAN/faster-whisper",
       "type": "stt",
       "runs_on": [],
-      "why": "CTranslate2 Whisper; the common way to serve Whisper large-v3. Our speech stack's engine is not recorded yet."
+      "why": "CTranslate2 Whisper; the common way to serve Whisper large-v3."
     },
     {
       "name": "whisper.cpp",
@@ -200,7 +200,7 @@
       "repo": "hexgrad/kokoro",
       "type": "tts",
       "runs_on": [],
-      "why": "Our text-to-speech model and its library.",
+      "why": "The Kokoro text-to-speech model and its library.",
       "in_use": [
         "tts"
       ]
@@ -227,7 +227,7 @@
         "3090",
         "spark"
       ],
-      "why": "Runs our local image and video generation on GPU1.",
+      "why": "Node-based runner for local image and video generation.",
       "in_use": [
         "image",
         "video"

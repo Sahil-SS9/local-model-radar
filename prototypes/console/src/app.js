@@ -1013,6 +1013,19 @@
     snap.classList.toggle("stale", stale);
     if (stale) snap.title = "The radar runs every morning at 06:00. Data this old means the daily run has stopped: see the Model Radar job in the Hermes cron list.";
     snap.innerHTML = `<b>${esc(D.snapshot)}</b>${stale ? `${ageH >= 48 ? Math.floor(ageH / 24) + " days" : Math.round(ageH) + " hours"} old · daily run may have failed` : "last radar run"}`;
+    // Shipped example machines still in use: say so on every page until the user sets their own (settings or CLI)
+    const note = $("#setupNote");
+    if (note && D.examples && D.examples.message) {
+      note.hidden = false;
+      note.innerHTML = `<i></i><span>Example machines</span>`;
+      note.title = D.examples.message;
+      note.setAttribute("aria-label", D.examples.message);
+      note.addEventListener("click", () => {
+        $$(".setuptoast").forEach((x) => x.remove());
+        const t = h(`<div class="toast setuptoast" role="status"><span style="flex:1">${esc(D.examples.message)}</span><button class="btn sm ghost">Close</button></div>`);
+        $("#toasts").append(t); t.querySelector("button").addEventListener("click", () => t.remove());
+      });
+    }
     window.__radar = { ready: true, views: NAV.map((n) => n.id), peekSlot, peekFamily, peekVariant, peekRecipe };  // hook for the checks
   }
   boot();

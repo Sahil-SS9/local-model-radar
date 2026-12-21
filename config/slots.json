@@ -1,6 +1,7 @@
 [
   {
     "id": "swarm",
+    "example": true,
     "label": "Single-box lab server (example)",
     "box": "spark",
     "modality": "llm",
@@ -22,6 +23,7 @@
   },
   {
     "id": "deep",
+    "example": true,
     "label": "Second lab server (example)",
     "box": "spark",
     "modality": "llm",
@@ -42,6 +44,7 @@
   },
   {
     "id": "pair",
+    "example": true,
     "label": "Pair of lab servers (example)",
     "box": "spark_pair",
     "modality": "llm",
@@ -54,10 +57,11 @@
       "long_context": 0.3
     },
     "benchmark_family": null,
-    "serves": "1M-context jobs across both Sparks"
+    "serves": "1M-context jobs across both servers"
   },
   {
     "id": "rig-main",
+    "example": true,
     "label": "This machine, GPU 0 (example)",
     "box": "rig_single",
     "modality": "llm",
@@ -70,7 +74,7 @@
       "agentic": 0.3
     },
     "benchmark_family": "Qwen3.8-27B",
-    "serves": "fast main model on GPU0 (Example-27B is a Qwen3.8-27B finetune)",
+    "serves": "fast main model on GPU 0 (Example-27B is a Qwen3.8-27B finetune)",
     "measured": {
       "tok_s": 53.5,
       "setup": "Example-27B v2 Q3_K_M + MTP n=3, 256K context, 4-bit KV, llama.cpp build 11417 (Turbofit)",
@@ -90,6 +94,7 @@
   },
   {
     "id": "rig-aux",
+    "example": true,
     "label": "This machine, GPU 1 (example)",
     "box": "rig_single",
     "modality": "llm",
@@ -110,6 +115,7 @@
   },
   {
     "id": "decision",
+    "example": true,
     "label": "Decision helper (example)",
     "box": "rig_single",
     "modality": "llm",
@@ -125,11 +131,12 @@
   },
   {
     "id": "embeddings",
+    "example": true,
     "label": "Embeddings worker (example)",
     "box": "rig_single",
     "modality": "embedding",
     "budget_gb": 4,
-    "incumbent": "Qwen3-Embedding-0.6B (Severian embedding service, 384 dims, GPU1)",
+    "incumbent": "Qwen3-Embedding-0.6B (embedding service, 384 dims)",
     "base_repo": "Qwen/Qwen3-Embedding-0.6B",
     "purposes": {
       "embeddings": 1.0
@@ -139,6 +146,7 @@
   },
   {
     "id": "stt",
+    "example": true,
     "label": "Speech worker (example)",
     "box": "rig_single",
     "modality": "stt",
@@ -153,6 +161,7 @@
   },
   {
     "id": "tts",
+    "example": true,
     "label": "Voice worker (example)",
     "box": "rig_single",
     "modality": "tts",
@@ -167,13 +176,14 @@
   },
   {
     "id": "image",
+    "example": true,
     "label": "Image worker (example)",
     "box": "rig_single",
     "modality": "image",
     "budget_gb": 18,
     "incumbent": "localgen: Krea 2 Turbo, Qwen Image Edit 2511, Ideogram 4 lettering",
     "base_repo": null,
-    "note": "Codex stays the main image tool",
+    "note": "a hosted tool can stay your main image tool",
     "purposes": {
       "image": 0.6,
       "image_edit": 0.4
@@ -187,6 +197,7 @@
   },
   {
     "id": "video",
+    "example": true,
     "label": "Video worker (example)",
     "box": "rig_single",
     "modality": "video",

@@ -93,7 +93,12 @@ def summary(page_dir, now=None, limit=5):
     labels = _labels(data)
     tests, watch = data.get("tests") or [], data.get("watch") or []
     age = now - datetime.fromisoformat(data["generated_at"])
+    examples = data.get("examples") or {}
+    setup = {"example_setup": {"machines": len(examples.get("machines") or []),
+                               "hardware_sizes": len(examples.get("boxes") or []),
+                               "message": examples.get("message")}} if examples.get("message") else {}
     return {
+        **setup,
         "ready": True,
         "data_at": data["generated_at"],
         "stale": age.total_seconds() > STALE_HOURS * 3600,

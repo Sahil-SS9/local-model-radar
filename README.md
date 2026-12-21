@@ -23,8 +23,8 @@ Built and maintained by Sahil Saghir ([Sahil-SS9](https://github.com/Sahil-SS9))
   fit, engine releases and recipes.
 - Two agent tools (`model_radar_model`, `model_radar_status`) so any chat, including Hermes Mobile, can ask
   what is in and where to get it.
-- A settings page and matching `hermes model-radar` commands for sources, machines, the daily run, X accounts
-  and the testing switch.
+- A settings page and matching `hermes model-radar` commands for sources, machines, hardware sizes, the daily
+  run, X accounts and the testing switch.
 
 ## Install
 
@@ -44,6 +44,15 @@ each machine you want judged against:
   machine; a server on another machine needs https (for example behind a reverse proxy or Tailscale Serve);
 - API keys are never typed into the plugin: give the name of an environment variable (like
   `EXAMPLE_SERVER_API_KEY`) and the radar reads the value itself, at run time, and sends it only to that server.
+- its hardware size: how much memory that kind of machine has, and how much of it is left for model files. The
+  four shipped sizes (one or two 24 GB GPUs, one or two DGX Sparks) are examples as well. See them with
+  `hermes model-radar hardware list`, change one with `hermes model-radar hardware set <id> usable=<GB> weights=<GB>`,
+  or add your own by giving a new id and a `label=`. Remove an example machine you do not have with
+  `hermes model-radar machines remove <id>`.
+
+Until you have done this, the radar says so wherever you look: an "Example machines" chip on the page, a line in
+`hermes model-radar status`, a note on the settings page and in the chat tool's answer. A machine or hardware size
+you have changed is yours and stops counting; the page shows your machines, not the shipped list.
 
 Optional extras:
 

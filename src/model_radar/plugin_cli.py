@@ -15,6 +15,9 @@ FIELDS = {"label": ("label",), "server": ("live", "url"), "key": ("live", "key_e
           "model": ("incumbent",), "budget": ("budget_gb",), "box": ("box",), "type": ("modality",)}
 
 
+HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_gb"}
+
+
 def setup(parser):
     subs = parser.add_subparsers(dest="radar_cmd")
     subs.add_parser("status", help="what is worth testing, how fresh the data is, what each machine serves")
@@ -44,6 +47,15 @@ def setup(parser):
     for name in ("remove", "restore"):
         r = ms.add_parser(name, help=f"{name} a machine")
         r.add_argument("machine")
+    hw = subs.add_parser("hardware", help="your hardware sizes: how much memory each kind of machine has")
+    hs = hw.add_subparsers(dest="h_cmd")
+    hs.add_parser("list", help="list the hardware sizes and which machines use each")
+    hset = hs.add_parser("set", help=f"set or add a hardware size: {', '.join(HARDWARE_FIELDS)} (sizes in GB; weights "
+                                     "is the room left for model files)")
+    hset.add_argument("size")
+    hset.add_argument("fields", nargs="+")
+    hreset = hs.add_parser("reset", help="drop your change and go back to the shipped size")
+    hreset.add_argument("size")
     tp = subs.add_parser("testing", help="the testing switch, and running a test (off by default)")
     ts = tp.add_subparsers(dest="t_cmd")
     ts.add_parser("status", help="whether testing is on, the running test, recent results, downloads")
@@ -135,8 +147,44 @@ def _show_machines(s, conf):
     for m in st.choices(conf, s)["machines"]:
         server = f"server {m['server']}" + (f" (key: {m['key_env']})" if m["key_env"] else "") if m["server"] else \
             "no server set"
-        flag = " [removed]" if m["removed"] else (" [added]" if m["added"] else "")
+        flag = " [removed]" if m["removed"] else (" [added]" if m["added"] else (" [example]" if m["example"] else ""))
         print(f"  {m['id']:<11} {m['label']:<24} {m['modality'] or '':<9} {m['incumbent'][:34]:<34} {server}{flag}")
+    _example_note(s, conf)
+
+
+def _example_note(s, conf):
+    note = st.example_setup(st.effective(conf, s))
+    if note:
+        print(note["message"])
+
+
+def _show_hardware(s, conf):
+    eff = st.effective(conf, s)
+    print("Hardware sizes (GB: total memory / room for model files):")
+    for bid, b in eff["radar"]["boxes"].items():
+        users = ", ".join(m["id"] for m in eff["slots"] if m.get("box") == bid) or "no machine"
+        flag = " [example]" if b.get("example") is True else (" [yours]" if bid in (s.get("boxes") or {}) else "")
+        print(f"  {bid:<12} {b.get('label') or bid:<40} {b.get('usable_gb'):g} / {b.get('weights_gb'):g}  "
+              f"used by: {users}{flag}")
+    _example_note(s, conf)
+
+
+def _hardware_change(pairs, current):
+    """A whole hardware size from field=value text, starting from the size as it is now (so one field can change)."""
+    size = {v: current[v] for v in HARDWARE_FIELDS.values() if current.get(v) is not None}
+    for pair in pairs:
+        key, sep, value = pair.partition("=")
+        if not sep:
+            raise st.SettingsError([{"where": pair, "message": "write each change as field=value"}])
+        if key not in HARDWARE_FIELDS:
+            raise st.SettingsError([{"where": key, "message": f"hardware fields: {', '.join(HARDWARE_FIELDS)}"}])
+        if key != "label":
+            try:
+                value = float(value)
+            except ValueError:
+                raise st.SettingsError([{"where": key, "message": "must be a number of GB"}]) from None
+        size[HARDWARE_FIELDS[key]] = value
+    return size
 
 
 def _machine_change(pairs):
@@ -181,6 +229,8 @@ def _status(data_dir):
         print(f"  machine {m['machine']}: {m['status']}" + (f", serving {m['serving']}" if m["serving"] else ""))
     for p in s["source_problems"]:
         print(f"  source {p['source']}: {p['status']} ({p['detail']})")
+    if s.get("example_setup"):
+        print(s["example_setup"]["message"])
     return 0
 
 
@@ -352,6 +402,22 @@ def dispatch(args, data_dir):
             return _x(args, s, conf, path, data_dir / "state")
         if cmd == "testing":
             return _testing(args, data_dir, conf)
+        if cmd == "hardware":
+            sub = args.h_cmd or "list"
+            if sub == "list":
+                _show_hardware(s, conf)
+                return 0
+            if sub == "reset":
+                if args.size not in s["boxes"]:
+                    print(f"No change of yours to reset for {args.size!r}; see: hermes model-radar hardware list")
+                    return 2
+
+                def reset(fresh):
+                    fresh["boxes"].pop(args.size, None)
+                return _save(path, conf, reset, f"Saved: hardware size {args.size} is back to the shipped one")[0]
+            size = _hardware_change(args.fields, st.effective(conf, s)["radar"]["boxes"].get(args.size) or {})
+            return _save(path, conf, lambda fresh: fresh["boxes"].__setitem__(args.size, size),
+                         f"Saved: hardware size {args.size}")[0]
         if cmd == "machines":
             sub = args.m_cmd or "list"
             if sub == "list":

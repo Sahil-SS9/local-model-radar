@@ -16,6 +16,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(HERE.parent))
 import build_data  # noqa: E402  (prototypes/build_data.py: families, slots, bands, timeline)
+from model_radar import settings as radar_settings  # noqa: E402
 from model_radar.config import load_config  # noqa: E402
 from model_radar.net import web_url  # noqa: E402
 from model_radar.recipes import _engine, engine_of, quant_bits, quant_of  # noqa: E402
@@ -55,7 +56,7 @@ def web_links_only(node):
 
 def main(state_dir, out_path):
     state = Path(state_dir)
-    conf = load_config()
+    conf = radar_settings.for_state(load_config(), state)  # the user's machines, not the shipped examples
     cfg, watch = conf["radar"], conf["watch"]
     with tempfile.TemporaryDirectory(dir=str(state)) as tmp:  # the data folder exists; a fresh checkout has no ./state
         base_json = Path(tmp) / "data.json"
@@ -70,6 +71,7 @@ def main(state_dir, out_path):
             if build_data.in_window(item := json.loads(r["data"]), r["first_seen"], run["since"])]
     recipe_rows = [json.loads(r["data"]) for r in db.execute(
         "SELECT data FROM items WHERE kind IN ('recipe','recipe-repo') ORDER BY key")]
+    db.close()
 
     fam_label = {f["family"]: f["label"] for f in data["families"]}
     fam_status = {f["family"]: f["status"] for f in data["families"]}
@@ -165,6 +167,7 @@ def main(state_dir, out_path):
         "boxLabels": BOX_LABEL, "typeLabels": TYPES, "snapshot": gen.astimezone(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
         "window": f"{run['since'][:10]} to {gen.strftime('%Y-%m-%d')}", "people": run.get("people") or [],
         "x": run.get("x") or [], "forwards": run.get("forwards") or [],
+        "examples": radar_settings.example_setup(conf),  # shipped example machines still in use (None: all yours)
     })
     data = web_links_only(json.loads(json.dumps(data, default=list)))
     Path(out_path).write_text("window.RADAR = " + json.dumps(data, separators=(",", ":")) + ";\n")

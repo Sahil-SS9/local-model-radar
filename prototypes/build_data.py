@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from model_radar import settings as radar_settings  # noqa: E402
 from model_radar.config import load_config  # noqa: E402
 from model_radar.engines import below_floor  # noqa: E402
 from model_radar.media import media_name  # noqa: E402
@@ -104,7 +105,7 @@ def _json(path):
 
 def main(state_dir, out_path):
     state = Path(state_dir)
-    conf = load_config()
+    conf = radar_settings.for_state(load_config(), state)  # the user's machines, not the shipped examples
     run = json.loads((state / "reports" / "latest" / "run.json").read_text())
     recs = json.loads((state / "bench-cache.json").read_text())["records"]
     pages = json.loads((state / "bench-pages.json").read_text())
@@ -129,6 +130,7 @@ def main(state_dir, out_path):
         if in_window(item, r["first_seen"], run["since"]):
             items[r["key"]] = item
     recipes = [json.loads(r["data"]) for r in db.execute("SELECT data FROM items WHERE kind IN ('recipe','recipe-repo')")]
+    db.close()
     # The same focus and margins the radar used, so every anchor and score here matches the run.
     focus = [family_key(s.get("benchmark_family") or "") for s in conf["slots"] if s.get("benchmark_family")]
     focus += [item_family(i) for k, i in sorted(items.items()) if (disp.get(k) or {}).get("disposition") not in (None, "ignore")]
@@ -194,7 +196,7 @@ def main(state_dir, out_path):
                       "delta": row.get("delta"), "engines": row.get("engines"), "low_bit_options": row.get("low_bit_options") or [],
                       "purpose_rows": row.get("purpose_rows"), "served_context": row.get("served_context"),
                       "measured": row.get("measured"), "live": live.get(s["id"]), "note": s.get("note"),
-                      "purposes": weights, "box": s["box"]})
+                      "purposes": weights, "box": s["box"], "example": s.get("example") is True})
 
     # Reference points: scored families whose name states a size (open-weight in practice), not new this week.
     for fam in sorted(board.families):  # sorted: set order changes per process, the snapshot must not

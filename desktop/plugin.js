@@ -529,7 +529,8 @@ function machinesPage() {
     return card(
       h('div', { style: { display: 'flex', alignItems: 'baseline', gap: '10px' } },
         h('strong', { text: m.label, style: { fontSize: '14px', color: C.text } }),
-        h('span', { text: m.id + ' · ' + (m.modality || '') + (m.added ? ' · added by you' : ''),
+        h('span', { text: m.id + ' · ' + (m.modality || '') + (m.added ? ' · added by you' : '') +
+                          (m.example ? ' · shipped example' : ''),
                     style: { flex: 1, fontSize: '12px', color: C.faint } }),
         button(removed ? 'Restore' : 'Remove', () => { setMachine(m.id, ['removed'], !removed); paintAll() })),
       body, fieldNote(problemsAt(where).filter(msg => !/server|key|name|model/i.test(msg))))
@@ -566,6 +567,7 @@ function machinesPage() {
     intro('The machines Model Radar judges models against, and the model server it checks on each (read ' +
           'only: it asks which models are being served). Keys stay in Hermes; give only the name of the ' +
           'environment variable that holds one.'),
+    c.example_setup ? intro(c.example_setup.message) : null,
     cards,
     pending.length ? card(h('div', { text: 'Added, not saved yet: ' + pending.join(', '),
                                      style: { fontSize: '13px', color: C.text } }),

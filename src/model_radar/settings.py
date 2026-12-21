@@ -300,7 +300,12 @@ def effective(conf, s):
         change = machines.get(m["id"])
         if change and change.get("removed"):
             continue
-        slots.append(_merge(m, {k: v for k, v in (change or {}).items() if k != "removed"}) if change else copy.deepcopy(m))
+        if change:  # a machine the user has changed is theirs, not the shipped example
+            merged = _merge(m, {k: v for k, v in change.items() if k != "removed"})
+            merged.pop("example", None)
+            slots.append(merged)
+        else:
+            slots.append(copy.deepcopy(m))
     known = {m["id"] for m in conf["slots"]}
     for mid, m in machines.items():
         if mid not in known and not m.get("removed"):
@@ -312,6 +317,36 @@ def effective(conf, s):
     if eff["watch"].get("community"):
         eff["watch"]["community"]["enabled"] = s["sources"]["discord"]["enabled"]
     return eff
+
+
+def for_state(conf, state_dir):
+    """The config a state folder runs on: the shipped config with that folder's settings.json on top. Settings that
+    cannot be read fall back to the shipped config, so the page still builds (the run itself reports the problem)."""
+    try:
+        return effective(conf, load(Path(state_dir) / "settings.json", conf))
+    except SettingsError:
+        return conf
+
+
+def _count(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def example_setup(eff):
+    """The shipped example machines and hardware sizes still in use in an effective config, with the notice every
+    surface shows; None once none are left. A machine or hardware size the user has changed no longer counts."""
+    machines = [{"id": m["id"], "label": m.get("label") or m["id"]} for m in eff["slots"] if m.get("example") is True]
+    boxes = [{"id": k, "label": b.get("label") or k} for k, b in eff["radar"]["boxes"].items()
+             if isinstance(b, dict) and b.get("example") is True]
+    if not machines and not boxes:
+        return None
+    parts = [p for p in (_count(len(machines), "machine") if machines else "",
+                         _count(len(boxes), "hardware size") if boxes else "") if p]
+    one = len(machines) + len(boxes) == 1
+    message = (f"Example setup: {' and '.join(parts)} {'is' if one else 'are'} still the shipped "
+               f"example{'' if one else 's'}, so models are judged against example hardware, not yours. Set yours in "
+               "Settings, Machines, or with: hermes model-radar machines and hermes model-radar hardware.")
+    return {"machines": machines, "boxes": boxes, "message": message}
 
 
 def server_hosts(slots):
@@ -332,10 +367,11 @@ def choices(conf, s):
         return {"id": m["id"], "label": m.get("label") or m["id"], "modality": m.get("modality"), "box": m.get("box"),
                 "incumbent": m.get("incumbent") or "", "server": live.get("url") or "", "key_env": live.get("key_env")
                 or "", "served_id": live.get("id") or "", "budget_gb": m.get("budget_gb"), "removed": gone,
-                "added": m["id"] not in shipped, "purposes": m.get("purposes") or {}}
+                "added": m["id"] not in shipped, "purposes": m.get("purposes") or {},
+                "example": m.get("example") is True and not gone}
     machines = [row(m) for m in eff["slots"]] + [row(m, gone=True) for m in conf["slots"] if m["id"] in removed]
     community = conf["watch"].get("community") or {}
-    return {"machines": machines,
+    return {"machines": machines, "example_setup": example_setup(eff),
             "boxes": {k: b.get("label") or k for k, b in eff["radar"]["boxes"].items()},
             "modalities": list(MODALITIES), "purposes": sorted(_purposes(conf)), "scopes": list(SCOPES),
             "discord_available": bool(community), "discord_label": community.get("name") or ""}
