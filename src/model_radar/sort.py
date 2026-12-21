@@ -20,6 +20,7 @@ MODALITY = {
 }
 LLM_BITS = (6, 4.5, 3.5, 3.0, 2.5, 2.0)  # highest that fits wins, if it keeps the quality floor
 OTHER_BITS = (16, 8)
+CPU_FIT = "fits, speed unknown"
 BASE_RE = re.compile(r"(?i)(?:^|[-_.])base(?:$|[-_.])")
 DERIVED = {"quantized", "finetune", "merge", "adapter"}
 LLM_HINT_TAGS = {"gguf", "exl3", "exl2", "awq", "gptq", "mlx", "text-generation-inference"}
@@ -83,7 +84,8 @@ def capacity_targets(slots, modality, cfg):
             key, cap = s["id"], s["budget_gb"]
         else:
             key, cap = s["box"], box["weights_gb"]
-        t = targets.setdefault(key, {"cap": cap, "min_bits": box.get("min_bits", 0), "slots": []})
+        t = targets.setdefault(key, {"cap": cap, "min_bits": box.get("min_bits", 0), "slots": [],
+                                     "cpu": box.get("kind") == "cpu"})
         t["slots"].append(s["id"])
     return targets
 
@@ -120,8 +122,8 @@ def _ret(bits, params, measured):
     return retention(bits, params)
 
 
-def fit_one(cap, ladder, params, variants, floor, llm=True, measured=None):
-    """Largest build that fits the room and, for language models, keeps the quality floor."""
+def fit_one(cap, ladder, params, variants, floor, llm=True, measured=None, *, prefer_small=False):
+    """Largest (smallest on CPU) build that fits and keeps the quality floor."""
     if variants:
         best = None
         for v in sorted(variants, key=lambda x: x["gb"]):
@@ -131,9 +133,11 @@ def fit_one(cap, ladder, params, variants, floor, llm=True, measured=None):
             if bits is not None and _ret(bits, params, measured) < floor:
                 continue
             best = v
+            if prefer_small:
+                break
         return f"{best['label']} ({best['gb']:.1f} GB)" if best else None
     if params:
-        for bits in ladder:
+        for bits in (reversed(ladder) if prefer_small else ladder):
             gb = params * bits / 8 / 1e9
             if gb <= cap and (not llm or _ret(bits, params, measured) >= floor):
                 return f"~{bits:g}-bit est ({gb:.1f} GB)"
@@ -332,16 +336,16 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
                 continue
             t = targets[key]
             f = fit_one(t["cap"], ladder, params, vlist, cfg.get("quant_quality_floor", 0.97), modality == "llm",
-                        measured=measured)
+                        measured=measured, prefer_small=t["cpu"])
             if f:
-                fit[key] = f
+                fit[key] = f"{f} — {CPU_FIT}" if t["cpu"] else f
                 candidates.extend(t["slots"])
     elif modality != "llm":
         candidates = [sid for key, t in targets.items() if key != "spark_pair" for sid in t["slots"]]
     size_unknown = not params and not vlist
     floor = cfg.get("quant_quality_floor", 0.97)
     for box, recs in sorted(proven_fits(item, proven, base_params, variants).items()):
-        if box in targets:  # a published recipe running it on this box beats the size maths (R1 G3: always check)
+        if box in targets and not targets[box]["cpu"]:  # CPU fit does not claim speed or override the size maths
             text, low, offload = recipe_fit(recs, targets[box]["cap"], params, floor, modality == "llm",
                                             measured=measured)
             if box not in fit or not low:
@@ -358,6 +362,9 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
         fit.pop("spark_pair")
         candidates = [c for c in candidates if c != "pair"]
 
+    cpu_fit = any(text.endswith(CPU_FIT) for text in fit.values())
+    if cpu_fit:
+        reasons.append(f"CPU: {CPU_FIT}")
     incumbents = {s["base_repo"]: s for s in slots if s.get("base_repo")}
     inc_slots = [incumbents[b]["id"] for b in bases if b in incumbents]
     candidates = [s for s in inc_slots if s in candidates] + [s for s in candidates if s not in inc_slots]
@@ -458,7 +465,8 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
                 if cause:
                     reasons.append("held on watch: " + cause)
         r = out(final, candidates, fit)
-        r["why"] = why_from(reasons, flags)
+        headline = why_from(reasons, flags)
+        r["why"] = f"{headline}; CPU: {CPU_FIT}" if cpu_fit and CPU_FIT not in headline else headline
         if recommended is not None:
             r["recommended_slots"] = sorted(recommended)
         if benchmark is not None:

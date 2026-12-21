@@ -434,7 +434,11 @@
     draw();
     return page;
   }
-  function fitText(v) { const ks = Object.keys(v.fit || {}); return ks.length ? ks.map((k) => BOX[k] || k).join(" · ") : '<span class="muted">no box</span>'; }
+  function fitText(v) {
+    const entries = Object.entries(v.fit || {});
+    return entries.length ? entries.map(([k, text]) => esc((BOX[k] || k) +
+      (text.endsWith("fits, speed unknown") ? " (fits, speed unknown)" : ""))).join(" · ") : '<span class="muted">no box</span>';
+  }
   function vrow(v) {
     return `<div class="vrow ${v.verdict === "ignore" ? "low" : ""}" data-id="${esc(v.id)}"><div class="nm"><b title="${esc(v.id)}">${S.type === "all" ? `<span class="tchip" title="${esc(TYPE_SHORT[v.type] || v.type)}">${ticon(v.type)}</span>` : ""}${esc(v.name)}</b><span>${esc(TYPE_SHORT[v.type] || v.type)}${(v.sees || []).length ? " (sees " + v.sees.join(", ") + ")" : ""} · ${esc(v.author)} · ${esc(v.created.slice(8))}/${esc(v.created.slice(5, 7))}${v.trusted ? " · trusted quantiser" : v.lab ? " · watched lab" : ""}</span></div>
       <span><span class="chip">${REL[v.relation] || v.relation}</span></span><span class="fmts">${v.formats.slice(0, 2).map((f) => `<span class="chip">${esc(f.toUpperCase())}</span>`).join("")}</span>

@@ -1,10 +1,12 @@
 import contextlib
 import io
+import json
+from datetime import datetime, timezone
 import tempfile
 import unittest
 from pathlib import Path
 
-from model_radar import plugin_cli, settings
+from model_radar import plugin_cli, settings, surface, testing
 from model_radar.config import load_config
 from model_radar.sort import classify_model
 from tests.test_sort import model
@@ -58,6 +60,40 @@ class HardwareTests(unittest.TestCase):
                     self.assertEqual(result['disposition'], 'test' if expected else 'ignore')
                     if not expected:
                         self.assertIn(name, ' '.join(result['reasons']))
+
+    def test_cpu_chooses_the_smallest_eligible_build_and_reports_no_speed(self):
+        eff = self.profile('cpu', 'nvidia')
+        eff['radar']['boxes']['cpu']['usable_gb'] = 8
+        variants = {'has_gguf': True, 'variants': [
+            {'label': 'Q6_K', 'gb': 4}, {'label': 'Q4_K_M', 'gb': 3}, {'label': 'Q2_K', 'gb': 1.5},
+        ]}
+        item = model(id='fixture/Example-4B-GGUF', params=4_000_000_000, likes=700)
+        result = classify_model(item, eff['radar'], eff['slots'], eff['watch'], variants=variants,
+                                proven={'example-4b': {'cpu': [{'bits': 6, 'tok_s': 99}]}})
+        self.assertEqual(result['fit']['cpu'], 'Q4_K_M (3.0 GB) — fits, speed unknown')
+        self.assertEqual(result['fit']['nvidia'], 'Q6_K (4.0 GB)')
+        self.assertIn('fits, speed unknown', ' '.join(result['reasons']))
+        self.assertNotIn('proven-fit', result['flags'])
+        self.assertEqual(testing.fit_variant(result['fit']['cpu']), 'Q4_K_M')
+
+        row = dict(result, title=item['id'])
+        page = self.data / 'page'
+        page.mkdir()
+        (page / 'data.js').write_text('window.DATA = ' + json.dumps({
+            'generated_at': datetime.now(timezone.utc).isoformat(), 'tests': [row], 'slots': eff['slots'],
+        }) + ';')
+        self.assertIn('fits, speed unknown', surface.model_detail(page, 'Example')['found'][0]['why'])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(plugin_cli.run(['status'], self.data), 0)
+        self.assertIn('fits, speed unknown', out.getvalue())
+
+    def test_cpu_does_not_fit_a_35b_model_in_8_gb(self):
+        eff = self.profile('cpu')
+        eff['radar']['boxes']['cpu']['usable_gb'] = 8
+        item = model(id='fixture/Example-35B', params=35_000_000_000, likes=10)
+        result = classify_model(item, eff['radar'], eff['slots'], eff['watch'])
+        self.assertEqual((result['disposition'], result['slots'], result['fit']), ('ignore', [], {}))
 
     def test_kind_defaults_follow_the_origin_of_the_size(self):
         s = settings.defaults(self.conf)

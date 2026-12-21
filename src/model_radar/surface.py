@@ -11,6 +11,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from model_radar.sort import CPU_FIT
+
 STALE_HOURS = 30
 SCRIPT_SRC = re.compile(r'<script\s+src="([^"]+)"\s*>\s*</script>')
 STYLESHEET = re.compile(r'<link\s+rel="stylesheet"\s+href="([^"]+)"\s*/?>')
@@ -70,9 +72,12 @@ def _labels(data):
 
 
 def _row(entry, labels):
+    why = entry.get("why") or (entry.get("reasons") or [None])[0]
+    if any(isinstance(text, str) and text.endswith(CPU_FIT) for text in (entry.get("fit") or {}).values()):
+        if CPU_FIT not in (why or ""):
+            why = f"{why}; CPU: {CPU_FIT}" if why else f"CPU: {CPU_FIT}"
     return {"title": entry.get("title"), "url": entry.get("url"),
-            "machines": [labels.get(s, s) for s in entry.get("slots") or []],
-            "why": entry.get("why") or (entry.get("reasons") or [None])[0]}
+            "machines": [labels.get(s, s) for s in entry.get("slots") or []], "why": why}
 
 
 def _machine(live):

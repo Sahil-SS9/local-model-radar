@@ -23,6 +23,7 @@ from pathlib import Path
 
 from model_radar import files
 from model_radar import settings as st
+from model_radar.sort import CPU_FIT
 
 FILE = "testing.json"
 HISTORY_MAX = 50
@@ -198,7 +199,7 @@ def keep(state_dir, key):
 
 def fit_variant(text):
     """'UD-Q4_K_M (35.2 GB)' -> 'UD-Q4_K_M'; anything else (does not fit, recipe-only) -> None."""
-    match = FIT.match(str(text or "").strip())
+    match = FIT.match(str(text or "").strip().removesuffix(f" — {CPU_FIT}"))
     return match.group(1) if match else None
 
 
