@@ -16,6 +16,7 @@ from model_radar.net import server_url_problem
 from model_radar.scores import PURPOSE_UNITS
 
 VERSION = 1
+HARDWARE_KINDS = ("nvidia", "apple", "cpu", "other")
 SCOPES = ("speed-and-quality", "speed-only", "full-suite")
 MODALITIES = ("llm", "embedding", "stt", "tts", "image", "video")
 TOP_KEYS = {"version", "daily_time", "sources", "boxes", "machines", "testing"}
@@ -215,6 +216,8 @@ def validate(s, conf):
             add(f"boxes.{bid}", "a hardware class needs a label, usable_gb and weights_gb above 0")
         elif b["weights_gb"] > b["usable_gb"]:
             add(f"boxes.{bid}", "weights_gb cannot be more than usable_gb")
+        if isinstance(b, dict) and "kind" in b and b["kind"] not in HARDWARE_KINDS:
+            add(f"boxes.{bid}.kind", f"must be one of {', '.join(HARDWARE_KINDS)}")
     known = {m["id"] for m in conf["slots"]}
     machines = s.get("machines") or {}
     for mid, m in machines.items():
@@ -299,7 +302,11 @@ def update(path, conf, change):
 def effective(conf, s):
     """The config the radar runs on: the shipped config with these settings on top. The input is not changed."""
     eff = copy.deepcopy(conf)
-    eff["radar"]["boxes"] = _boxes(conf, s)
+    shipped_boxes = conf["radar"].get("boxes") or {}
+    eff["radar"]["boxes"] = {
+        key: dict({"kind": "nvidia" if key in shipped_boxes else "other"}, **box)
+        for key, box in _boxes(conf, s).items()
+    }
     machines = s.get("machines") or {}
     slots = []
     for m in conf["slots"]:

@@ -15,7 +15,7 @@ FIELDS = {"label": ("label",), "server": ("live", "url"), "key": ("live", "key_e
           "model": ("incumbent",), "budget": ("budget_gb",), "box": ("box",), "type": ("modality",)}
 
 
-HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_gb"}
+HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_gb", "kind": "kind"}
 
 
 def setup(parser):
@@ -165,7 +165,7 @@ def _show_hardware(s, conf):
         users = ", ".join(m["id"] for m in eff["slots"] if m.get("box") == bid) or "no machine"
         flag = " [example]" if b.get("example") is True else (" [yours]" if bid in (s.get("boxes") or {}) else "")
         print(f"  {bid:<12} {b.get('label') or bid:<40} {b.get('usable_gb'):g} / {b.get('weights_gb'):g}  "
-              f"used by: {users}{flag}")
+              f"{b['kind']}  used by: {users}{flag}")
     _example_note(s, conf)
 
 
@@ -178,7 +178,7 @@ def _hardware_change(pairs, current):
             raise st.SettingsError([{"where": pair, "message": "write each change as field=value"}])
         if key not in HARDWARE_FIELDS:
             raise st.SettingsError([{"where": key, "message": f"hardware fields: {', '.join(HARDWARE_FIELDS)}"}])
-        if key != "label":
+        if key in ("usable", "weights"):
             try:
                 value = float(value)
             except ValueError:
@@ -423,9 +423,11 @@ def dispatch(args, data_dir):
                 def reset(fresh):
                     fresh["boxes"].pop(args.size, None)
                 return _save(path, conf, reset, f"Saved: hardware size {args.size} is back to the shipped one")[0]
-            size = _hardware_change(args.fields, st.effective(conf, s)["radar"]["boxes"].get(args.size) or {})
-            return _save(path, conf, lambda fresh: fresh["boxes"].__setitem__(args.size, size),
-                         f"Saved: hardware size {args.size}")[0]
+            def set_size(fresh):
+                current = fresh["boxes"].get(args.size, conf["radar"]["boxes"].get(args.size, {}))
+                fresh["boxes"][args.size] = _hardware_change(args.fields, current)
+
+            return _save(path, conf, set_size, f"Saved: hardware size {args.size}")[0]
         if cmd == "machines":
             sub = args.m_cmd or "list"
             if sub == "list":
