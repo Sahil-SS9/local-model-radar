@@ -21,8 +21,11 @@ class HardwareTests(unittest.TestCase):
 
     def cli(self, *args):
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = plugin_cli.run(['hardware', *args], self.data)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                code = plugin_cli.run(['hardware', *args], self.data)
+            except SystemExit as exc:
+                code = exc.code
         return code, out.getvalue()
 
     def profile(self, *kinds):
@@ -94,6 +97,27 @@ class HardwareTests(unittest.TestCase):
         item = model(id='fixture/Example-35B', params=35_000_000_000, likes=10)
         result = classify_model(item, eff['radar'], eff['slots'], eff['watch'])
         self.assertEqual((result['disposition'], result['slots'], result['fit']), ('ignore', [], {}))
+
+    def test_presets_are_listed_and_adding_never_replaces_a_size_or_machine(self):
+        code, text = self.cli('presets')
+        self.assertEqual(code, 0, text)
+        self.assertEqual([int(line.split()[0]) for line in text.splitlines()[1:]],
+                         [8, 16, 24, 32, 48, 64, 128])
+        original = settings.example_setup(self.profile())['boxes']
+        code, text = self.cli('add', '16', 'kind=apple')
+        self.assertEqual(code, 0, text)
+        path = self.data / 'state' / 'settings.json'
+        saved = settings.load(path, self.conf)
+        self.assertEqual(saved['boxes']['16gb'], dict(label='16 GB', kind='apple', usable_gb=16, weights_gb=12))
+        self.assertEqual(saved['machines'], {})
+        self.assertEqual(settings.example_setup(settings.effective(self.conf, saved))['boxes'], original)
+        code, text = self.cli('add', '16', 'kind=cpu')
+        self.assertEqual(code, 2, text)
+        self.assertIn('16gb already exists', text)
+        self.assertEqual(settings.load(path, self.conf), saved)
+        code, text = self.cli('add', '17')
+        self.assertEqual(code, 2, text)
+        self.assertIn('hardware presets', text)
 
     def test_kind_defaults_follow_the_origin_of_the_size(self):
         s = settings.defaults(self.conf)

@@ -18,6 +18,10 @@ FIELDS = {"label": ("label",), "server": ("live", "url"), "key": ("live", "key_e
 HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_gb", "kind": "kind", "match": "match"}
 
 
+# The preset is memory headroom, not hardware detection; untyped purchases are Other.
+HARDWARE_PRESETS = {8: 6, 16: 12, 24: 20, 32: 26, 48: 40, 64: 54, 128: 108}
+
+
 def setup(parser):
     subs = parser.add_subparsers(dest="radar_cmd")
     subs.add_parser("status", help="what is worth testing, how fresh the data is, what each machine serves")
@@ -50,6 +54,10 @@ def setup(parser):
     hw = subs.add_parser("hardware", help="your hardware sizes: how much memory each kind of machine has")
     hs = hw.add_subparsers(dest="h_cmd")
     hs.add_parser("list", help="list the hardware sizes and which machines use each")
+    hs.add_parser("presets", help="list ready-made memory sizes")
+    hadd = hs.add_parser("add", help="add a preset size: add 16 kind=apple (default: other)")
+    hadd.add_argument("preset")
+    hadd.add_argument("kind", nargs="?", default="kind=other", metavar="kind=KIND")
     hset = hs.add_parser("set", help=f"set or add a hardware size: {', '.join(HARDWARE_FIELDS)} (sizes in GB; weights "
                                      "is the room left for model files)")
     hset.add_argument("size")
@@ -415,6 +423,29 @@ def dispatch(args, data_dir):
             return _testing(args, data_dir, conf)
         if cmd == "hardware":
             sub = args.h_cmd or "list"
+            if sub == "presets":
+                print("Usable GB | weights GB | default kind")
+                for usable, weights in HARDWARE_PRESETS.items():
+                    print(f"  {usable} GB | {weights} GB | other")
+                return 0
+            if sub == "add":
+                presets = {str(size): size for size in HARDWARE_PRESETS}
+                usable = presets.get(args.preset.casefold().removesuffix("gb"))
+                if usable is None:
+                    print("Unknown hardware preset. Run: hermes model-radar hardware presets")
+                    return 2
+                size_id = f"{usable}gb"
+                if not args.kind.startswith("kind="):
+                    print("Use kind= followed by nvidia, apple, cpu or other.")
+                    return 2
+
+                def add_preset(fresh):
+                    if size_id in st.effective(conf, fresh)["radar"]["boxes"]:
+                        raise st.SettingsError([{"where": "hardware", "message": f"{size_id} already exists"}])
+                    fresh["boxes"][size_id] = {"label": f"{usable} GB", "usable_gb": usable,
+                                               "weights_gb": HARDWARE_PRESETS[usable], "kind": args.kind[5:]}
+
+                return _save(path, conf, add_preset, f"Added hardware size {size_id}; no machines were changed.")[0]
             if sub == "list":
                 _show_hardware(s, conf)
                 return 0

@@ -75,6 +75,11 @@ Optional extras:
   `{"items": [...]}` and set `enabled: true`; the radar treats its output as another source, counted like
   the rest. Shipped off.
 
+Run `hermes model-radar hardware presets` for ready-made 8, 16, 24, 32, 48, 64 and 128 GB sizes with room
+left for the OS and runtime. For example, `hermes model-radar hardware add 16 kind=apple` adds `16gb` without
+changing any machine or replacing an existing size. Pick that size when configuring your machine. The default
+kind is `other` if you leave it out.
+
 ### Which builds match your hardware?
 
 MLX and CoreML go only to Apple silicon. Model Radar routes ONNX and OpenVINO builds to CPU machines;
