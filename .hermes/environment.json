@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recipe": {
+    "name": "Model Radar (unittest, offline)",
+    "kind": "python",
+    "bootstrap": [],
+    "build": [],
+    "test": [
+      "python3 -m unittest discover -s tests -t ."
+    ],
+    "start": null,
+    "port": null,
+    "readinessPath": "/",
+    "evidence": [
+      "The suite uses fake fetches and throwaway homes: no network, no model files, nothing started.",
+      "Run it with the Python that has Hermes's dependencies; a bare system Python skips the dashboard tests."
+    ]
+  }
+}
