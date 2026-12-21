@@ -6,6 +6,12 @@ that point opposite ways make a comparison "disputed"; models are judged per slo
 import re
 from statistics import mean
 
+
+def is_claim_source(source):
+    """True for a claim source; claims are never independent leaderboard evidence (R1 G2)."""
+    return str(source or "").startswith("claim:")
+
+
 VARIANT_TOKENS = {"gguf", "exl2", "exl3", "awq", "gptq", "nvfp4", "mxfp4", "fp8", "fp4", "int4", "int8", "bf16", "f16",
                   "bnb", "4bit", "8bit", "instruct", "it", "chat", "uncensored", "abliterated", "obliterated", "heretic",
                   "gsq", "rco", "basalt", "maya", "strata", "qat", "mlx", "dwq", "ud", "imatrix", "hf"}
@@ -160,6 +166,8 @@ class Scoreboard:
         for r in self.records:
             if r.get("value") is None:
                 continue
+            if r.get("claim") or is_claim_source(r.get("source")):
+                continue  # R1 G2: claims never enter the independent scoreboard
             fam = family_key(r.get("name"))
             if not fam:
                 continue
@@ -289,38 +297,62 @@ class Scoreboard:
 
     def compare(self, cand, inc, weights, margin=3.0, one_source_gap=None):
         """Like-for-like gap between two models. Each purpose's gap is measured in its own margins, so a 25-point
-        Elo gap and a 3-point benchmark gap weigh the same; "diff" is reported in the purposes' own units."""
-        per_purpose, used, disputed = [], set(), False
-        for purpose, w in (weights or {}).items():
+        Elo gap and a 3-point benchmark gap weigh the same; "diff" is reported in the purposes' own units.
+        R1 G2: a confirmed win needs two independent supporting sources; one independent source ahead is
+        provisional and needs >=50% coverage of the slot's positive weights and positive deltas on every compared
+        purpose. Coverage and missing purposes are always reported."""
+        positive = {p: w for p, w in (weights or {}).items() if w > 0}
+        total_w = sum(positive.values()) or 1.0
+        per_purpose, used, compared, disputed = [], set(), set(), False
+        pub_rows = {}  # publisher -> [(weight, diff, margin)] over its comparable purposes
+        for purpose, w in positive.items():
             by_source = {}
             for k, fams in self.lists.get(purpose, {}).items():
+                if is_claim_source(k[0]):
+                    continue
                 if cand in fams and inc in fams:
                     link = self.links[purpose].get(k)
                     by_source.setdefault(k[0], []).append((link[1] if link else 1.0) * (fams[cand] - fams[inc]))
             if not by_source:
                 continue
-            diffs = [mean(v) for v in by_source.values()]
-            used |= set(by_source)
+            diffs = {src: mean(v) for src, v in by_source.items()}
+            used |= set(diffs)
+            compared.add(purpose)
             m = self.unit_margin(purpose, margin)
-            if max(diffs) > self.dispute * m / margin and min(diffs) < -self.dispute * m / margin:
+            for src, d in diffs.items():
+                pub_rows.setdefault(src, []).append((w, d, m))
+            vals = list(diffs.values())
+            if max(vals) > self.dispute * m / margin and min(vals) < -self.dispute * m / margin:
                 disputed = True
-            per_purpose.append((w, mean(diffs), m))
+            per_purpose.append((w, mean(vals), m))
+        # R1 review fix 1: a publisher supports only when its own signed weighted result over its comparable
+        # purposes is positive. An opposing or neutral publisher can never confirm a win.
+        pub_step = {src: sum(w * d / m for w, d, m in rows) / sum(w for w, _, _ in rows)
+                    for src, rows in pub_rows.items()}
+        support = {src for src, st in pub_step.items() if st > 0}
         if not per_purpose:
-            return {"verdict": "insufficient", "diff": None, "sources": 0}
+            return {"verdict": "insufficient", "diff": None, "sources": 0, "coverage": 0.0,
+                    "missing": sorted(positive), "support": 0}
+        coverage = sum(w for w, _, _ in per_purpose) / total_w
+        base = {"sources": len(used), "sources_list": sorted(used), "coverage": round(coverage, 2),
+                "missing": sorted(set(positive) - compared), "support": len(support)}
         total = sum(w for w, _, _ in per_purpose)
         diff = sum(w * d for w, d, _ in per_purpose) / total
         steps = sum(w * d / m for w, d, m in per_purpose) / total  # the gap in margins
+        base["diff"] = round(diff, 1)
+        base["steps"] = round(steps, 2)  # signed gain in purpose-margin units (comparable across slots)
         if len(used) < self.min_sources:
-            # Sahil 18/12: one source may drop a model when it is far behind and nothing points the other way.
+            # one source far behind drops a slot; one source ahead is provisional (never confirmed)
             if one_source_gap is not None and steps <= -one_source_gap / margin and all(d <= 0 for _, d, _ in per_purpose):
-                return {"verdict": "below-one-source", "diff": round(diff, 1), "sources": len(used)}
-            return {"verdict": "insufficient", "diff": round(diff, 1), "sources": len(used)}
+                return dict(base, verdict="below-one-source")
+            if len(used) == 1 and steps >= 1 and all(d > 0 for _, d, _ in per_purpose) and not disputed \
+                    and coverage >= 0.5:
+                return dict(base, verdict="beats-one-source")
+            return dict(base, verdict="insufficient")
         if disputed:
-            verdict = "disputed"
-        elif steps >= 1:
-            verdict = "beats"
-        elif steps <= -1:
-            verdict = "below"
-        else:
-            verdict = "par"
-        return {"verdict": verdict, "diff": round(diff, 1), "sources": len(used)}
+            return dict(base, verdict="disputed")
+        if steps >= 1 and len(support) >= self.min_sources:
+            return dict(base, verdict="beats")
+        if steps <= -1:
+            return dict(base, verdict="below")
+        return dict(base, verdict="par")

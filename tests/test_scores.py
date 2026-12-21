@@ -33,9 +33,50 @@ class ScoreboardTests(unittest.TestCase):
         self.assertEqual(b.compare("new-30b", "old-30b", {"coding": 1.0})["verdict"], "beats")
         self.assertEqual(b.compare("old-30b", "new-30b", {"coding": 1.0})["verdict"], "below")
 
-    def test_one_source_is_not_enough(self):
+    def test_a_publisher_must_win_its_own_weighted_assessment_to_support(self):
+        """R1 review fix 1: blm loses coding (-1) and wins overall (+1); at 90/10 its weighted result is
+        negative, so only aa supports and the pair is not a confirmed win."""
+        recs = [rec("aa", "coding", "Alpha-14B", 80), rec("aa", "coding", "Beta-14B", 60),
+                rec("aa", "overall", "Alpha-14B", 61), rec("aa", "overall", "Beta-14B", 60),
+                rec("blm", "coding", "Alpha-14B", 59), rec("blm", "coding", "Beta-14B", 60),
+                rec("blm", "overall", "Alpha-14B", 61), rec("blm", "overall", "Beta-14B", 60)]
+        v = self.board(recs).compare("alpha-14b", "beta-14b", {"coding": 0.9, "overall": 0.1}, 3.0, 15)
+        self.assertEqual(v["support"], 1)
+        self.assertEqual(v["verdict"], "par")
+
+    def test_a_neutral_publisher_cannot_confirm(self):
+        recs = [rec("aa", "coding", "Alpha-14B", 80), rec("aa", "coding", "Beta-14B", 60),
+                rec("aa", "overall", "Alpha-14B", 61), rec("aa", "overall", "Beta-14B", 60),
+                rec("blm", "coding", "Alpha-14B", 58), rec("blm", "coding", "Beta-14B", 60),
+                rec("blm", "overall", "Alpha-14B", 62), rec("blm", "overall", "Beta-14B", 60)]
+        v = self.board(recs).compare("alpha-14b", "beta-14b", {"coding": 0.5, "overall": 0.5}, 3.0, 15)
+        self.assertEqual(v["support"], 1)  # blm: (-2 + 2) / 2 = 0 -> neutral
+        self.assertNotEqual(v["verdict"], "beats")
+
+    def test_two_genuine_winners_confirm(self):
+        recs = [rec("aa", "coding", "Alpha-14B", 80), rec("aa", "coding", "Beta-14B", 60),
+                rec("blm", "coding", "Alpha-14B", 78), rec("blm", "coding", "Beta-14B", 60)]
+        v = self.board(recs).compare("alpha-14b", "beta-14b", {"coding": 1.0}, 3.0, 15)
+        self.assertEqual(v["verdict"], "beats")
+        self.assertEqual(v["support"], 2)
+
+    def test_one_publisher_with_two_subrows_counts_once(self):
+        recs = [dict(rec("aa", "coding", "Alpha-14B", 80), sub="coding"), dict(rec("aa", "coding", "Beta-14B", 60), sub="coding"),
+                dict(rec("aa", "coding", "Alpha-14B", 80), sub="swe"), dict(rec("aa", "coding", "Beta-14B", 60), sub="swe")]
+        v = self.board(recs).compare("alpha-14b", "beta-14b", {"coding": 1.0}, 3.0, 15)
+        self.assertEqual(v["sources"], 1)
+        self.assertEqual(v["verdict"], "beats-one-source")
+
+    def test_one_source_ahead_is_a_provisional_win(self):
+        """20/12: one independent source ahead is enough to be worth testing; two are needed for 'confirmed'."""
         b = self.board([rec("aa", "coding", "New 30B", 60), rec("aa", "coding", "Old 30B", 50)])
+        self.assertEqual(b.compare("new-30b", "old-30b", {"coding": 1.0})["verdict"], "beats-one-source")
+
+    def test_one_source_behind_or_par_is_not_a_win(self):
+        b = self.board([rec("aa", "coding", "New 30B", 40), rec("aa", "coding", "Old 30B", 50)])
         self.assertEqual(b.compare("new-30b", "old-30b", {"coding": 1.0})["verdict"], "insufficient")
+        b2 = self.board([rec("aa", "coding", "New 30B", 50), rec("aa", "coding", "Old 30B", 50)])
+        self.assertEqual(b2.compare("new-30b", "old-30b", {"coding": 1.0})["verdict"], "insufficient")
 
     def test_sources_pointing_opposite_ways_are_disputed(self):
         b = self.board([rec("aa", "coding", "New 30B", 90), rec("aa", "coding", "Old 30B", 50),

@@ -80,6 +80,39 @@ class DailyRunTests(unittest.TestCase):
         self.assertEqual(saved["watchlist"], {"test": 5, "watch": 32})  # what the page lists, not the run's changes
         self.assertFalse(list(self.state.glob(".page-*")))  # the build folder is cleaned up
 
+
+    def test_the_daily_path_runs_offline_with_an_injected_fetch_and_agrees_through_the_page(self):
+        """R1 round-2 G6: cli.run_radar + daily.daily offline (fake fetch), through page build and check_page."""
+        import tempfile
+        from model_radar import cli, daily as dl, surface
+        from tests.test_pipeline import make_fetch, NOW as TNOW
+        import shutil
+        state = Path(tempfile.mkdtemp(prefix="daily-offline-"))
+        self.addCleanup(shutil.rmtree, state, True)
+        fetch = make_fetch()
+        now = TNOW
+        recs = [dict(source="aa", purpose=p, name="Qwen4 35B A3B", value=70, lower_better=False)
+                for p in ("agentic", "coding", "overall", "reasoning", "long_context", "instruction")]
+        (state / "bench-cache.json").write_text(json.dumps({"at": now.timestamp(), "records": recs}))
+        (state / "bench-pages.json").write_text("{}")
+        status, code = dl.daily(state, None, lambda s, fetch=None: cli.run_radar(s, fetch=fetch, now=now),
+                                fetch=fetch)
+        self.assertEqual(code, 0, status)
+        run = json.loads((state / "reports" / "latest" / "run.json").read_text())
+        out = state / "pagecheck"
+        dl.build_page(state, out)
+        page = surface.read_data(out)
+        self.assertEqual(len(page.get("tests") or []), len(run.get("tests") or []))
+        self.assertIn("windows", run)
+        self.assertEqual(set(run["windows"]), {"daily_changes", "page_window", "rolling_7d_issued"})
+        self.assertEqual(page.get("nextUp") or [], run.get("next_up") or [])
+        self.assertEqual(page.get("budget") or {}, run.get("budget") or {})
+        summary = (state / "reports" / "latest" / "summary.txt").read_text()
+        b = run["budget"]
+        self.assertIn("Recommendations this week:", summary)
+        self.assertIn(f"{b['issued_this_run']} issued now", summary)
+        self.assertIn(f"{b['queued_this_run']} queued", summary)
+
     def test_a_failed_run_keeps_the_last_good_page(self):
         before = self.snapshot()
 

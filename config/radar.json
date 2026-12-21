@@ -70,7 +70,13 @@
     "min_likes": 20,
     "min_downloads": 1000,
     "incumbent_derivative_min_likes": 20,
-    "min_likes_with_downloads": 5
+    "min_likes_with_downloads": 5,
+    "strong_likes": 500,
+    "strong_downloads": 100000,
+    "strong_downloads_min_likes": 200,
+    "lab_release_likes": 100,
+    "quant_min_likes": 200,
+    "quant_min_downloads": 10000
   },
   "lookback_days": 7,
   "size_lookups_per_run": 80,
@@ -85,5 +91,54 @@
     "credit": "Benchmark data includes Artificial Analysis (https://artificialanalysis.ai/), BenchLM and llm-stats.",
     "one_source_gap": 15.0,
     "aa_key_env": "ARTIFICIAL_ANALYSIS_API_KEY"
+  },
+  "quality_claims": [
+    {
+      "build": "Mia-AiLab/NemoChonk-Flash-422B-A24B-Preview-EXL3-1.75bpw",
+      "family": "nemochonk-flash-422b-a24b-preview",
+      "metric": "top1_agreement",
+      "value": 0.9717,
+      "bits": 1.75,
+      "bits_effective": 1.85,
+      "kl": null,
+      "reference": "MXFP4 reference (mistralai/NemoChonk-Flash-422B-A24B-Preview)",
+      "url": "https://huggingface.co/Mia-AiLab/NemoChonk-Flash-422B-A24B-Preview-EXL3-1.75bpw",
+      "date": "2026-12-18",
+      "note": "97.17% top-1 against MXFP4; 101.3 GiB checkpoint; passes the cited reference only, not proof of workable single-node context"
+    },
+    {
+      "build": "Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark",
+      "family": "deepseek-v4-1-flash-1214",
+      "metric": "top1_agreement",
+      "value": 0.9343,
+      "kl": 0.05035,
+      "bits": 1.55,
+      "bits_effective": 1.55,
+      "reference": "source weights (deepseek-ai/DeepSeek-V4.1-Flash-1214)",
+      "url": "https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark",
+      "date": "2026-12-18",
+      "note": "93.43% source agreement, KL 0.05035: below the 0.97 target, experimental; 98.8% versus 2.9bpw is not versus full source"
+    },
+    {
+      "build": "Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw",
+      "family": "deepseek-v4-1-flash-1214",
+      "metric": "top1_agreement",
+      "value": 0.9713,
+      "kl": 0.01014,
+      "bits": 2.92,
+      "bits_effective": 2.92,
+      "reference": "source weights (deepseek-ai/DeepSeek-V4.1-Flash-1214)",
+      "url": "https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw",
+      "date": "2026-12-18",
+      "note": "97.13%, KL 0.01014; 2.92 recipe mapping; two Sparks only - never transfer to one Spark"
+    }
+  ],
+  "grading_version": "r1-2026-12-21",
+  "budget": {
+    "weekly_cap": 5,
+    "soft_cap": 2,
+    "daily_cap": 2,
+    "timezone": "Europe/London",
+    "legacy_seed": false
   }
 }

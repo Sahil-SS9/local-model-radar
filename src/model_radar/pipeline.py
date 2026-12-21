@@ -14,7 +14,7 @@ from model_radar.files import write_atomic
 from model_radar.recipes import quant_bits
 from model_radar.report import render_html, render_summary
 from model_radar.scores import Scoreboard, family_key, item_family, recipe_family
-from model_radar.sort import ORDER, classify_model
+from model_radar.sort import ORDER, classify_model, why_from
 from model_radar.types import model_type
 
 PEOPLE_REFRESH_S = 7 * 86400
@@ -115,6 +115,191 @@ def _read_json(path):
         return json.loads(Path(path).read_text())
     except (OSError, ValueError):
         return {}
+
+
+def _opportunity(res, item, key):
+    """R1 review round 2 (fix 2): opportunity key = benchmark family, else the derived base family, else title."""
+    fam = (res.get("benchmark") or {}).get("family") or item_family(item) or family_key(key.split(":", 1)[-1])
+    return fam
+
+
+def _seed_legacy(ledger, now_ts, enabled=True):
+    """Once only (if enabled): count existing recent test rows as legacy suggestions at original sorted_at.
+
+    Runs before any disposition is changed so the historical rows keep their original timestamps."""
+    from model_radar import budget as bd
+    if not enabled or ledger.meta_get("suggestions_seeded") is not None:
+        return
+    since = now_ts - bd.WINDOW_S
+    for row in ledger.dispositions_all():
+        if row["disposition"] == "test" and float(row["sorted_at"]) > since:
+            item = ledger.get_item(row["key"]) or {}
+            stored = ledger.get_disposition(row["key"]) or {}
+            opp = _opportunity(stored, item, row["key"])
+            ledger.add_suggestion(opp, f"legacy:{row['key']}", float(row["sorted_at"]), "legacy", row["key"],
+                                  legacy=True)
+    ledger.meta_set("suggestions_seeded", "1")
+
+
+def _evidence_sig(records):
+    """Stable signature of the benchmark evidence this run judged with (change of evidence -> regrade)."""
+    import hashlib as _hl
+    if not records:
+        return None
+    rows = sorted((str(r.get("source")), str(r.get("purpose")), str(r.get("name")), r.get("value"))
+                  for r in records if r.get("value") is not None)
+    return _hl.sha256(json.dumps(rows, default=str).encode()).hexdigest()[:16]
+
+
+def _merge_prior_caps(old, result):
+    """Keep prior safety/size caps when the re-judged pass had less evidence (no variants fetched here)."""
+    cap = ("pickle-only", "partial-model", "param-mismatch", "non-commercial-licence", "restricted", "gated",
+           "remote-code")
+    keep = [f for f in (old.get("flags") or []) if f in cap]
+    for f in keep:
+        if f not in result["flags"]:
+            result["flags"].append(f)
+    if keep and result["disposition"] in ("test", "alert"):
+        result["disposition"] = "watch"
+    return result
+
+
+def _regrade_rows(ledger, cfg, slots, watch, board, best_known, proven, claim_rows, now_ts, since,
+                  base_params_fn=None, extra_families=None, evidence_ready=True):
+    """R1 review fix 3 + round-2 fix 1/3: re-judge rows without writing anything.
+
+    Regrades: every stored test/alert row (any age), current-window watch and low-signal ignore rows, and rows
+    whose family has a current opportunity. Uses the same stored base-parameter evidence as the recheck path;
+    where size evidence cannot be rebuilt the prior disposition is kept (never an ignore -> watch move on an
+    unknown-size reason alone)."""
+    day_since = since.strftime("%Y-%m-%d")
+    since_ts = since.timestamp()
+    extra_families = set(extra_families or ())
+    out = []
+    for row in ledger.dispositions_all():
+        key, disp = row["key"], row["disposition"]
+        old = ledger.get_disposition(key)
+        if old is None:
+            continue
+        reasons = old.get("reasons") or []
+        item = ledger.get_item(key)
+        if not item or item.get("kind") != "model":
+            continue
+        day = (item.get("created_at") or "")[:10]
+        in_window = (day >= day_since) if day else ((ledger.first_seen(key) or 0) >= since_ts)
+        fam0 = item_family(item)
+        eligible = (disp in ("test", "alert") or (disp in ("watch",) and in_window)
+                    or (disp == "ignore" and in_window and any("low signal" in r or "low-signal" in r for r in reasons))
+                    or (fam0 and fam0 in extra_families))
+        if not eligible:
+            continue
+        bp = (base_params_fn(item.get("base_models") or [])
+              if base_params_fn and item.get("base_relation") in ("finetune", "merge", "quantized") else None)
+        result = classify_model(item, cfg, slots, watch, base_params=bp, proven=proven, scoreboard=board,
+                                best_known=best_known, now_ts=now_ts, claims=claim_rows)
+        result = _merge_prior_caps(old, result)
+        if disp == "ignore" and "size-unknown" in (result.get("flags") or []) \
+                and ORDER.get(result["disposition"], 0) > ORDER["ignore"]:
+            continue  # size evidence could not be rebuilt: keep the prior disposition (round-2 fix 1)
+        if result.get("disposition") == disp and sorted(result.get("flags") or []) == sorted(old.get("flags") or []):
+            continue
+        result.setdefault("type", old.get("type"))
+        out.append({"key": key, "item": item, "result": result, "origin": "regrade"})
+    return out
+
+
+def _decide_budget(ledger, decisions, now_ts, watch=None, caps=None, family_labels=None):
+    """R1 review fix 3/5: one budget pass over every eligible test/alert decision.
+
+    Applies the outcome to each decision's result (queued -> watch + queued-budget, issued -> keep). Does NOT
+    write to the ledger: the caller commits after the outputs are rendered and written (fix 4).
+    Returns (issued_candidates, queued_candidates)."""
+    from model_radar import budget as bd
+    existing = ledger.suggestions()
+    labs = set((watch or {}).get("hf_labs", []))
+    quants = set((watch or {}).get("hf_quantisers", []))
+    cands, refs, opp_of = [], {}, {}
+    for d in decisions:
+        res = d["result"]
+        opp_of[d["key"]] = _opportunity(res, d["item"], d["key"])
+        if res["disposition"] not in ("test", "alert"):
+            continue
+        item = d["item"]
+        opp = opp_of[d["key"]]
+        author = item.get("author") or (item.get("id") or "").split("/")[0]
+        pref = 0 if author in labs else (1 if author in quants else 2)
+        cat = bd.category(res)
+        cands.append({"opportunity": opp, "category": cat, "coverage": bd.coverage(res), "margin": bd.margin(res),
+                      "key": d["key"], "fingerprint": bd.fingerprint(opp, cat, res), "pref": pref,
+                      "disposition": res["disposition"]})
+        refs[d["key"]] = d
+    if not cands:
+        return [], []
+    out = bd.plan(cands, existing, now_ts, caps=caps)
+    issued_keys = {c["key"] for c in out["issue"]}
+    by_opp = {}
+    for d in decisions:
+        by_opp.setdefault(opp_of[d["key"]], []).append(d)
+    for d in decisions:
+        res = d["result"]
+        if d["key"] in issued_keys:
+            opp = opp_of[d["key"]]
+            alts = sorted(x["item"].get("title") for x in by_opp.get(opp, [])
+                          if x["key"] != d["key"] and "restricted" not in (x["result"].get("flags") or [])
+                          and x["result"]["disposition"] in ("test", "alert", "watch"))
+            if alts:
+                res["alternatives"] = alts
+                res["reasons"].append("other safe builds of this family: " + ", ".join(alts))
+    for d in decisions:
+        res = d["result"]
+        if d["key"] in issued_keys:
+            if "queued-budget" in res.get("flags", []):
+                res["flags"] = [f for f in res["flags"] if f != "queued-budget"]
+                res["reasons"] = [r for r in res["reasons"] if not r.startswith("queued: ")]
+                for k in ("queued_from", "queued_at", "alternatives"):
+                    res.pop(k, None)
+                res["why"] = why_from(res["reasons"], res["flags"])
+            continue
+    WAITING = ("daily pace", "weekly limit", "popularity limit")
+
+    def _suggested_for(opp):
+        for c2 in out["issue"]:
+            if c2["opportunity"] == opp and c2["key"] in refs:
+                return refs[c2["key"]]["item"].get("title")
+        for sv in existing:
+            if sv.get("opportunity") == opp and sv.get("category") != "legacy":
+                it = ledger.get_item(sv.get("rep_key") or "") or {}
+                return it.get("title") or sv.get("rep_key")
+        return None
+
+    for c in out["queued"]:
+        d = refs.get(c["key"])
+        if d is None:
+            continue
+        res = d["result"]
+        why = str(c.get("why", ""))
+        if not why.startswith(WAITING):
+            # R4: another build of an opportunity already suggested is not "queued": no budget flag/age,
+            # and it says plainly which build it duplicates.
+            res["disposition"] = "watch"
+            title = _suggested_for(c["opportunity"])
+            # the family's display name; with no benchmark name, the suggested build's repo name, never the key
+            label = (family_labels or {}).get(c["opportunity"])
+            fam = ((label if label != c["opportunity"] else None) or (str(title).split("/")[-1] if title else None)
+                   or (res.get("benchmark") or {}).get("family") or c["opportunity"])
+            res["reasons"].append(f"another build of {fam}, suggested as {title}" if title
+                                  else f"another build of {fam}, already suggested")
+            res["why"] = res["reasons"][-1]
+            continue
+        old_disp = res["disposition"]
+        res["disposition"] = "watch"
+        res["queued_from"] = old_disp
+        res.setdefault("queued_at", now_ts)
+        if "queued-budget" not in res["flags"]:
+            res["flags"].append("queued-budget")
+        res["reasons"].append(f"queued: {c['why']}")
+        res["why"] = res["reasons"][-1]
+    return out["issue"], out["queued"]
 
 
 def _family_repos(pending, slots):
@@ -226,6 +411,8 @@ def _best_known(board, slots, fits):
 def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, size_lookups=None, bench_records=None,
              discord_fetch=None, x_info=None):
     cfg, slots, watch = conf["radar"], conf["slots"], conf["watch"]
+    claim_rows = conf.get("claims") or []
+    claim_problems = conf.get("claim_problems") or []
     if cfg["testing"]["enabled"] is not False or cfg["downloads"]["enabled"] is not False:
         raise RuntimeError("reporting-only build: testing and downloads must be disabled")
     now_ts = now.timestamp()
@@ -390,11 +577,17 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
     bench_health = []
     extras = {}
     if bench_records is not None:
-        records = bench_records
+        records = list(bench_records)
     else:
         records, extras = _bench_records(fetch, Path(out_dir).parent / "bench-cache.json",
                                          bcfg.get("cache_hours", 24), now_ts, bench_health)
-    if not records:
+    independent = bool(records)
+    if claim_rows or claim_problems:
+        bench_health.append({"source": "claims", "status": "ok" if not claim_problems else "partial",
+                             "count": len(claim_rows),
+                             "detail": f"{len(claim_rows)} structured claims read, {len(claim_problems)} rejected "
+                                       f"(claims are not tested by us and never count as an independent source)"})
+    if not independent:
         bench_health.append({"source": "benchmarks", "status": "failed", "count": 0,
                              "detail": "no benchmark data: sorted without the benchmark filter this run"})
     proven = _proven(ledger, set(cfg["boxes"]))
@@ -402,7 +595,7 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
         variants, bp = (entry[2], entry[3]) if len(entry) > 2 else (None, None)
         entry[1] = classify_model(entry[0], cfg, slots, watch, variants=variants, base_params=bp, proven=proven,
                                   now_ts=now_ts)
-    if records and bench_records is None:
+    if independent and bench_records is None:
         display = {}
         for r in records:
             display.setdefault(family_key(r.get("name")), []).append(r.get("name"))
@@ -429,7 +622,7 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
     focus = [family_key(s.get("benchmark_family") or "") for s in slots if s.get("benchmark_family")]
     focus += [_fam(e) for e in pending if e[1]["disposition"] != "ignore"]
     board = Scoreboard(records, bcfg.get("min_sources", 2), bcfg.get("dispute_points", 10.0),
-                       focus=[f for f in focus if f], margins=bcfg.get("margins")) if records else None
+                       focus=[f for f in focus if f], margins=bcfg.get("margins")) if independent else None
     fits, low_bit = {}, {}
     box_of_slot = {s["id"]: s["box"] for s in slots}
     if board:
@@ -445,54 +638,157 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
         for entry in pending:
             variants, bp = (entry[2], entry[3]) if len(entry) > 2 else (None, None)
             entry[1] = classify_model(entry[0], cfg, slots, watch, variants=variants, base_params=bp, proven=proven,
-                                      scoreboard=board, best_known=best_known, now_ts=now_ts)
-    # Uploads set aside as low signal in the last week are re-judged with today's likes and downloads; a
-    # promotion is reported with its reason (Sahil 18/12 (c): uploads were judged once, on day one).
-    promoted = []
+                                      scoreboard=board, best_known=best_known, now_ts=now_ts, claims=claim_rows)
+    # ---- R1 review fixes 3/4: one decision per candidate, one budget pass, persist once after output ----
+    from model_radar import budget as bdm
+    bset, bprobs = bdm.settings(cfg)
+    if bprobs:
+        bench_health.append({"source": "budget", "status": "partial", "detail": "; ".join(bprobs)})
+    _seed_legacy(ledger, now_ts, bool(bset.get("legacy_seed", True)))
+    grading = cfg.get("grading_version") or ""
+    ev_sig = _evidence_sig(records) if independent else None
+    decisions = [{"key": e[0]["key"], "item": e[0], "result": e[1], "origin": "new"} for e in pending]
+    meta_updates = {}
+    if board is not None and (ledger.meta_get("grading_version") != grading
+                              or (ev_sig and ledger.meta_get("grading_evidence") != ev_sig)):
+        extra = {_opportunity(d["result"], d["item"], d["key"]) for d in decisions}
+        decisions += _regrade_rows(ledger, cfg, slots, watch, board, best_known, proven, claim_rows, now_ts, since,
+                                   base_params_fn=base_params, extra_families=extra)
+        if grading:
+            meta_updates["grading_version"] = grading
+        if ev_sig:
+            meta_updates["grading_evidence"] = ev_sig
+    seen_dec = {d["key"] for d in decisions}
     for key in recheck:
+        if key in seen_dec:
+            continue
         old = ledger.get_disposition(key)
         item = ledger.get_item(key)
-        if not old or not item or old["disposition"] != "ignore" or not any(
-                "low signal" in r or "low-signal" in r for r in old.get("reasons") or []):
+        if not item:
             continue
-        if not item.get("created_at") or now_ts - _ts(item["created_at"]) > cfg["lookback_days"] * 86400:
+        if old is None:
+            # no disposition yet (e.g. a previous run failed before its commit): judge it now, uncharged before
+            if item.get("kind") != "model":
+                continue
+            bp = (base_params(item.get("base_models") or [])
+                  if item.get("base_relation") in ("finetune", "merge", "quantized") else None)
+            decisions.append({"key": key, "item": item, "result": classify_model(
+                item, cfg, slots, watch, base_params=bp, proven=proven, scoreboard=board,
+                best_known=best_known, now_ts=now_ts, claims=claim_rows), "origin": "recheck"})
+            seen_dec.add(key)
+            continue
+        if old["disposition"] == "watch":
+            rejudge = True
+        elif old["disposition"] == "ignore" and any(
+                "low signal" in r or "low-signal" in r for r in old.get("reasons") or []):
+            rejudge = bool(item.get("created_at") and
+                           now_ts - _ts(item["created_at"]) <= cfg["lookback_days"] * 86400)
+        else:
+            rejudge = False
+        if not rejudge:
             continue
         bp = (base_params(item.get("base_models") or [])
               if item.get("base_relation") in ("finetune", "merge", "quantized") else None)
         result = classify_model(item, cfg, slots, watch, base_params=bp, proven=proven, scoreboard=board,
-                                best_known=best_known, now_ts=now_ts)
-        if ORDER[result["disposition"]] <= ORDER["ignore"]:
+                                best_known=best_known, now_ts=now_ts, claims=claim_rows)
+        result = _merge_prior_caps(old, result)
+        if result["disposition"] == old["disposition"] and sorted(result.get("flags") or []) == sorted(old.get("flags") or []):
             continue
-        result["reasons"].append(f"promoted on a re-check: now {item.get('likes') or 0} likes and "
-                                 f"{item.get('downloads') or 0} downloads")
-        result["flags"].append("promoted")
-        result["type"] = model_type(item)["type"]
-        ledger.set_disposition(key, result, now_ts)
-        counts[result["disposition"]] += 1
-        entry = dict(key=key, title=item.get("title"), url=item.get("url"), slots=result["slots"],
-                     reasons=result["reasons"], flags=result["flags"], fit=result["fit"], likes=item.get("likes"),
-                     source=item.get("source"), type=result["type"])
-        promoted.append(entry)
-        if result["disposition"] in MODEL_SECTIONS:
-            sections[MODEL_SECTIONS[result["disposition"]]].append(entry)
+        if ORDER[result["disposition"]] > ORDER[old["disposition"]]:
+            result["reasons"].append(f"promoted on a re-check: now {item.get('likes') or 0} likes and "
+                                     f"{item.get('downloads') or 0} downloads")
+            result["flags"].append("promoted")
+        decisions.append({"key": key, "item": item, "result": result, "origin": "recheck"})
+        seen_dec.add(key)
+    day_since = since.strftime("%Y-%m-%d")
+    for row in ledger.dispositions_all():  # queued rows from earlier runs compete again when capacity frees
+        key = row["key"]
+        if row["disposition"] != "watch" or key in seen_dec:
+            continue
+        old = ledger.get_disposition(key)
+        if not old or "queued-budget" not in (old.get("flags") or []):
+            continue
+        item = ledger.get_item(key)
+        if not item:
+            continue
+        qa = float(old.get("queued_at") or 0)
+        if qa and now_ts - qa > bset.get("queue_days", 14) * 86400:
+            # held back too long while waiting: clear the queued state and say so plainly (round-3 fix 1)
+            res0 = dict(old)
+            res0["disposition"] = "watch"
+            res0["flags"] = [f for f in (old.get("flags") or []) if f != "queued-budget"]
+            res0["reasons"] = [r for r in (old.get("reasons") or []) if not r.startswith("queued: ")]
+            res0["reasons"].append("expired while waiting for a recommendation place")
+            res0.pop("queued_from", None)
+            res0.pop("queued_at", None)
+            decisions.append({"key": key, "item": item, "result": res0, "origin": "queued"})
+            seen_dec.add(key)
+            continue
+        day = (item.get("created_at") or "")[:10]
+        if not qa and day and day < day_since:
+            continue
+        res0 = dict(old)
+        res0["disposition"] = old.get("queued_from") or "test"
+        res0["flags"] = [f for f in (old.get("flags") or []) if f != "queued-budget"]
+        res0["reasons"] = [r for r in (old.get("reasons") or []) if not r.startswith("queued: ")]
+        decisions.append({"key": key, "item": item, "result": res0, "origin": "queued"})
+        seen_dec.add(key)
+    fam_labels = {}
+    for r in records or []:  # a display name, preferring one that is not just the family's own key
+        name = r.get("name")
+        k = family_key(name or "")
+        if name and (k not in fam_labels or (fam_labels[k] == k and name != k)):
+            fam_labels[k] = name
+    issued, queued_budget = _decide_budget(ledger, decisions, now_ts, watch=watch, caps=bset,
+                                          family_labels=fam_labels)
+    # sections and counts are derived ONCE from the final decision states
+    promoted, types = [], {}
+    for d in decisions:
+        res, item = d["result"], d["item"]
+        res["type"] = res.get("type") or model_type(item)["type"]
+        types[res["type"]] = types.get(res["type"], 0) + 1
+        counts[res["disposition"]] = counts.get(res["disposition"], 0) + 1
+        entry = dict(key=d["key"], title=item.get("title"), url=item.get("url"), slots=res["slots"],
+                     reasons=res["reasons"], flags=res["flags"], fit=res["fit"], likes=item.get("likes"),
+                     source=item.get("source"), type=res["type"], why=res.get("why"))
+        if "promoted" in res["flags"]:
+            promoted.append(entry)
+        if res["disposition"] in MODEL_SECTIONS:
+            sections[MODEL_SECTIONS[res["disposition"]]].append(entry)
     counts["promoted"] = len(promoted)
+    existing_window = ledger.suggestions_since(now_ts - 7 * 86400, now_ts)
+    total_7d = len(existing_window) + len(issued)
+    proven_7d = sum(1 for x in existing_window if x["category"] in bdm.PROVEN) + \
+        sum(1 for c in issued if c["category"] in bdm.PROVEN)
+    legacy_7d = sum(1 for x in existing_window if x["category"] == "legacy")
+    budget_row = {"cap": bset["weekly_cap"], "soft_cap": bset["soft_cap"], "daily_cap": bset["daily_cap"],
+                  "timezone": bset["timezone"], "issued_this_run": len(issued),
+                  "queued_this_run": len(queued_budget), "suggestions_7d": total_7d,
+                  "over_ceiling": max(0, total_7d - bset["weekly_cap"]), "proven_7d": proven_7d,
+                  "legacy_7d": legacy_7d}
+    next_up, nu_seen, nu_keys = [], set(), set()
+    for c in queued_budget:
+        if not str(c.get("why", "")).startswith(("daily pace", "weekly limit", "popularity limit")):
+            continue
+        if c["opportunity"] in nu_seen:
+            continue
+        nu_seen.add(c["opportunity"])
+        nu_keys.add(c["key"])
+        d0 = next((x for x in decisions if x["key"] == c["key"]), None)
+        res0 = d0["result"] if d0 else {}
+        slots0 = res0.get("recommended_slots") or [sid for sid, v in
+                                                  ((res0.get("benchmark") or {}).get("slots") or {}).items()
+                                                  if (v or {}).get("win")]
+        next_up.append({"opportunity": c["opportunity"], "category": c["category"],
+                        "build": d0["item"].get("title") if d0 else None, "slots": slots0, "why": c["why"]})
+    budget_row["queued_this_run"] = len(next_up)  # R4: queued = waiting for a place (opportunities in next_up)
+    budget_row["other_builds_this_run"] = sum(1 for c in queued_budget if c["key"] not in nu_keys)
     counts["too_early"] = sum(1 for e in pending if "too-early" in e[1]["flags"])
     counts["outclassed"] = sum(1 for e in pending if "outclassed" in e[1]["flags"])
     counts["one_source_drops"] = sum(1 for e in pending if "dropped-on-one-source" in e[1]["flags"])
     sections["dropped"] = [dict(key=e[0]["key"], title=e[0].get("title"), url=e[0].get("url"), reasons=e[1]["reasons"],
                                 flags=e[1]["flags"], likes=e[0].get("likes"))
                            for e in pending if "dropped-on-one-source" in e[1]["flags"]]
-    types = {}
-    for item, result, *_ in pending:
-        result["type"] = model_type(item)["type"]
-        types[result["type"]] = types.get(result["type"], 0) + 1
-        ledger.set_disposition(item["key"], result, now_ts)
-        counts[result["disposition"]] += 1
-        if result["disposition"] in MODEL_SECTIONS:
-            sections[MODEL_SECTIONS[result["disposition"]]].append(dict(
-                key=item["key"], title=item.get("title"), url=item.get("url"), slots=result["slots"],
-                reasons=result["reasons"], flags=result["flags"], fit=result["fit"],
-                likes=item.get("likes"), source=item.get("source"), type=result["type"]))
     for e in sections["engines"]:
         more = merged.get(e["key"], {}).get("more_in_window")
         if more:
@@ -533,8 +829,10 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
                 row["current_rank"] = ranked.index(inc) + 1 if inc in ranked else None
                 row["rank_of"] = len(ranked)
             options = []
-            for fam, entry in sorted((low_bit.get(s["id"]) or {}).items()):
-                d = board.slot_detail(fam, s["purposes"]) if fam else {"value": None}
+            # an upload with no benchmark family has no score to list: leave it out before sorting (a None family
+            # beside a named one cannot be ordered and stopped the whole run)
+            for fam, entry in sorted((f, e) for f, e in (low_bit.get(s["id"]) or {}).items() if f):
+                d = board.slot_detail(fam, s["purposes"])
                 if fam in (inc, bk) or fam in (fits.get(s["id"]) or set()) or d["value"] is None:
                     continue
                 proofs = (proven.get(fam) or {}).get(s["box"]) or []
@@ -632,18 +930,30 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
         "counts": counts, **sections, "forwards": forwards, "health": src.health + bench_health, "slots": slot_rows,
         "purposes": purposes, "profiles": profile_best, "credit": bcfg.get("credit", ""), "types": types,
         "engine_catalogue": engine_catalogue, "engines_untracked": evidence["untracked"],
-        "family_info": family_info, "live": live, "promoted": promoted,
+        "family_info": family_info, "live": live, "promoted": promoted, "budget": budget_row,
+        "next_up": next_up,
+        # R1 G6: three different windows/counts, labelled separately: daily changes (counts),
+        # page publication window (since) and the rolling seven-day issued recommendations (metrics.recs_7d).
+        "windows": {"daily_changes": "counts", "page_window": "since", "rolling_7d_issued": "metrics.recs_7d"},
         "metrics": {"forwards_total": len(all_forwards), "forwards_caught": sum(1 for f in all_forwards if f["caught"]),
-                    "recs_7d": ledger.count_dispositions_since("test", now_ts - 7 * 86400),
+                    "recs_7d": len(ledger.suggestions_since(now_ts - 7 * 86400, now_ts)) + len(issued),
+                    "eligible_7d": ledger.count_dispositions_since("test", now_ts - 7 * 86400),
                     "marks_yes": sum(1 for m in marks if m["verdict"] == "yes"),
                     "marks_no": sum(1 for m in marks if m["verdict"] == "no")},
     }
     out = Path(out_dir)
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    report_path = str(out / stamp / "report.html")
+    # R1 review fix 4: render and validate everything BEFORE anything is charged or written; the ledger is
+    # committed in one transaction only after the outputs exist (a failed build cannot consume quota).
+    body = {"run.json": json.dumps(run, indent=2, default=str),
+            "report.html": render_html(run),
+            "summary.txt": render_summary(run, report_path) + "\n"}
+    if not body["report.html"].strip() or not body["summary.txt"].strip():
+        raise RuntimeError("empty rendered output")
     for folder in (out / stamp, out / "latest"):
-        write_atomic(folder / "run.json", json.dumps(run, indent=2, default=str))
-        write_atomic(folder / "report.html", render_html(run))
-        write_atomic(folder / "summary.txt", render_summary(run, str(out / stamp / "report.html")) + "\n")
-    ledger.meta_set("last_run", now.isoformat())
-    run["report_path"] = str(out / stamp / "report.html")
+        for name, text in body.items():
+            write_atomic(folder / name, text)
+    ledger.commit_run(decisions, issued, now_ts, now.isoformat(), meta_updates)
+    run["report_path"] = report_path
     return run

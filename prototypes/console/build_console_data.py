@@ -67,8 +67,9 @@ def main(state_dir, out_path):
     db = sqlite3.connect(f"file:{state / 'ledger.db'}?mode=ro", uri=True)
     db.row_factory = sqlite3.Row
     disp = {r["key"]: json.loads(r["result"]) for r in db.execute("SELECT key, result FROM dispositions")}
-    rows = [item for r in db.execute("SELECT data, first_seen FROM items WHERE kind='model' ORDER BY key")
-            if build_data.in_window(item := json.loads(r["data"]), r["first_seen"], run["since"])]
+    issued = build_data.issued_keys(db, run["generated_at"])  # shown whatever the upload date, as in build_data
+    rows = [item for r in db.execute("SELECT key, data, first_seen FROM items WHERE kind='model' ORDER BY key")
+            if build_data.in_window(item := json.loads(r["data"]), r["first_seen"], run["since"]) or r["key"] in issued]
     recipe_rows = [json.loads(r["data"]) for r in db.execute(
         "SELECT data FROM items WHERE kind IN ('recipe','recipe-repo') ORDER BY key")]
     db.close()
@@ -105,7 +106,8 @@ def main(state_dir, out_path):
             if size_from_name(item["id"].split("/")[-1]) else None,
             "trusted": item.get("author") in quants, "lab": item.get("author") in labs,
             "fit": res.get("fit") or {}, "slots": res.get("slots") or [], "verdict": res["disposition"],
-            "reasons": res.get("reasons") or [], "flags": res.get("flags") or [], "licence": item.get("licence"),
+            "reasons": res.get("reasons") or [], "why": res.get("why") or (res.get("reasons") or [None])[0],
+            "flags": res.get("flags") or [], "licence": item.get("licence"),
             "task": item.get("pipeline_tag"),
         })
 
@@ -156,6 +158,9 @@ def main(state_dir, out_path):
         "variants": variants, "groups": sorted(groups.values(), key=lambda g: -g["count"]), "recipesAll": recipes,
         "relations": Counter(v["relation"] for v in variants), "formatsCount": Counter(
             f for v in variants for f in v["formats"]), "metrics": run.get("metrics") or {},
+        "nextUp": [{"opportunity": r.get("opportunity"), "category": r.get("category"), "build": r.get("build"),
+                    "slots": r.get("slots"), "why": r.get("why")} for r in (run.get("next_up") or [])],
+        "budget": run.get("budget") or {},
         "rules": {
             "min_sources": bench.get("min_sources", 2), "dispute_points": bench.get("dispute_points", 10),
             "one_source_gap": bench.get("one_source_gap"), "margin": bench.get("margin", 3),

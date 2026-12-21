@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "note": "Structured claims: numbers a model card, recipe or engine publishes about itself. Validated on load; invalid rows are reported and kept out of grading. A claim is evidence only for its stated metric, is never an independent source, and promotes only against an explicitly matched control. Automatic ingestion is deferred (curated records only).",
+  "claims": [
+    {
+      "type": "task_score",
+      "family": "deepseek-v4-1-flash-1214",
+      "build": "Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark",
+      "publisher": "Mia-AiLab",
+      "url": "https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark",
+      "date": "2026-12-18",
+      "metric": "4-suite macro (BFCL v4, GSM8K, HumanEval, MBPP; 619 problems)",
+      "version": "1214-1.55bpw",
+      "units": "percent",
+      "direction": "higher",
+      "value": 76.28,
+      "reference": "the author's 619-problem suite; NOT BenchLM overall",
+      "purpose": "overall",
+      "hardware": "1x DGX Spark (GB10)",
+      "workload": "thinking on",
+      "quant": "EXL3 1.55 bpw, one DGX Spark"
+    }
+  ]
+}

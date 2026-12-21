@@ -97,7 +97,7 @@ def _write_status(state, status):
     os.replace(tmp, state / "daily-status.json")
 
 
-def daily(state, dest, run, build=build_page):
+def daily(state, dest, run, build=build_page, fetch=None):
     """Run, build, check and publish once. Returns (status, exit code); a run already in progress is not a failure."""
     state = Path(state)
     state.mkdir(parents=True, exist_ok=True)
@@ -110,7 +110,7 @@ def daily(state, dest, run, build=build_page):
         out = Path(tempfile.mkdtemp(prefix=".page-", dir=state))
         code = 1
         try:
-            run(state)
+            run(state) if fetch is None else run(state, fetch=fetch)
             status["step"] = "build"
             build(state, out / "page")
             status["step"] = "check"

@@ -57,15 +57,20 @@ def config_for(state):
         return exc  # main() detects it (never a config), prints already done here, and exits 2
 
 
-def run_radar(state, size_lookups=None):
-    """One radar run into `state`; returns the summary text plus the request counts."""
+def run_radar(state, size_lookups=None, fetch=None, now=None):
+    """One radar run into `state`; returns the summary text plus the request counts.
+
+    `fetch` may be injected (the daily path runs offline in a test with a fake fetcher); `now` may be fixed for
+    the same reason."""
     from model_radar import settings, x_accounts, x_collect
     from model_radar.net import Fetcher, github_token_from_env, secret_from_env
     from model_radar.pipeline import run_once
     conf = config_for(state)
-    aa_key = secret_from_env(conf["radar"].get("benchmarks", {}).get("aa_key_env") or "ARTIFICIAL_ANALYSIS_API_KEY")
-    fetch = Fetcher(pause_s=conf["radar"].get("request_pause_s", 0.2), github_token=github_token_from_env(),
-                    aa_key=aa_key, local_hosts=settings.server_hosts(conf["slots"]))
+    if fetch is None:
+        aa_key = secret_from_env(conf["radar"].get("benchmarks", {}).get("aa_key_env")
+                                 or "ARTIFICIAL_ANALYSIS_API_KEY")
+        fetch = Fetcher(pause_s=conf["radar"].get("request_pause_s", 0.2), github_token=github_token_from_env(),
+                        aa_key=aa_key, local_hosts=settings.server_hosts(conf["slots"]))
     x_rows = x_info = None
     if conf["watch"].get("x_enabled"):
         try:  # the X scout's newest saved posts first; a failed copy never stops the run
@@ -84,13 +89,13 @@ def run_radar(state, size_lookups=None):
                   "not_found": [v["handle"] for k, v in checks.items() if k in wanted and v["status"] == "not_found"]}
     ledger = Ledger(state / "ledger.db")
     try:
-        run_once(conf, ledger, fetch, datetime.now(timezone.utc), state / "reports",
+        run_once(conf, ledger, fetch, now or datetime.now(timezone.utc), state / "reports",
                  x_rows=x_rows, inbox_path=state / "forwards-inbox.jsonl", size_lookups=size_lookups,
                  discord_fetch=discord_fetch_for(conf), x_info=x_info)
     finally:
         ledger.close()
     summary = (state / "reports" / "latest" / "summary.txt").read_text().rstrip()
-    return f"{summary}\nHTTP calls: {fetch.calls}, failures: {fetch.failures}"
+    return f"{summary}\nHTTP calls: {getattr(fetch, 'calls', 0)}, failures: {getattr(fetch, 'failures', 0)}"
 
 
 def main(argv=None):

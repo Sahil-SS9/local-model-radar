@@ -176,6 +176,18 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("3 worth testing", text)
         self.assertIn("meta-models/Muse-Glimmer-1.5-30B", text)
 
+    def test_status_reports_issued_queued_and_7_day_count_from_the_page_data(self):
+        from tests.test_surface import DATA
+        data = dict(DATA, budget={"cap": 5, "soft_cap": 2, "daily_cap": 2, "issued_this_run": 2,
+                                  "queued_this_run": 4, "other_builds_this_run": 3, "suggestions_7d": 12,
+                                  "over_ceiling": 7},
+                    nextUp=[{"build": "a/b", "category": "traction", "why": "weekly limit reached (12/5)"}])
+        make_page(self.data, data=data)
+        code, text = self.run_cli("status")
+        self.assertEqual(code, 0)
+        self.assertIn("2 issued now, 4 queued, 3 other builds, 12 in the last 7 days (cap 5)", text)
+        self.assertIn("Weekly limit of 5 exceeded by 7", text)
+
 
 if __name__ == "__main__":
     unittest.main()

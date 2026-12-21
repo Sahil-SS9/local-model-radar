@@ -13,7 +13,7 @@ def _safe_url(url):
 
 def _line(entry):
     slots = ", ".join(entry.get("slots") or entry.get("boxes") or [])
-    why = "; ".join(entry.get("reasons") or [])
+    why = entry.get("why") or "; ".join(entry.get("reasons") or [])
     bits = [entry.get("title") or entry.get("key") or "?"]
     if slots:
         bits.append(f"-> {slots}")
@@ -41,6 +41,21 @@ def render_summary(run, report_path=None):
         lines.append(f"Dropped on one source (listed in the report so you can check): {c['one_source_drops']}")
     lines.append(f"Engines: {c.get('engines', 0)} | Recipes: {c.get('recipes', 0)} | People: {c.get('people', 0)} | "
                  f"X: {c.get('x', 0)}")
+    b = run.get("budget") or {}
+    if b:
+        lines.append(f"Recommendations this week: {b.get('issued_this_run', 0)} issued now, "
+                     f"{b.get('queued_this_run', 0)} queued, {b.get('other_builds_this_run', 0)} other builds "
+                     f"(rolling 7 days: {b.get('suggestions_7d', 0)} of {b.get('cap')}, soft {b.get('soft_cap')}, "
+                     f"daily {b.get('daily_cap', 2)})")
+    if b.get("over_ceiling"):
+        lines.append(f"Weekly limit of {b.get('cap')} exceeded by {b['over_ceiling']} "
+                     f"(proven {b.get('proven_7d', 0)}, legacy {b.get('legacy_7d', 0)} in the week): proven "
+                     f"upgrades are never held back by the weekly limit.")
+    nu = run.get("next_up") or []
+    if nu:
+        lines.append("Next up (not suggestions):")
+        lines.extend(f"- [{r.get('category')}] {r.get('build') or r.get('opportunity')} - {r.get('why')}"
+                     for r in nu[:10])
     bad = [h for h in run.get("health", []) if h.get("status") != "ok"]
     lines.append("Sources: all ok" if not bad else
                  "Sources needing attention: " + "; ".join(f"{h['source']} {h['status']}" for h in bad))
@@ -95,6 +110,16 @@ def render_html(run):
                f"<span>{escape(label)}: <b>{int(c.get(k, 0))}</b></span>" for k, label in
                (("new", "New"), ("alert", "Alerts"), ("test", "Worth testing"), ("watch", "Watching"),
                 ("ignore", "Ignored"))) + "</div>"]
+    _b = run.get("budget") or {}
+    if _b.get("over_ceiling"):
+        out.append(f"<p class=\"banner\">Weekly limit of {_b.get('cap')} exceeded by {_b['over_ceiling']} "
+                   f"(proven {_b.get('proven_7d', 0)}, legacy {_b.get('legacy_7d', 0)} in the week): proven "
+                   f"upgrades are never held back by the weekly limit.</p>")
+    _nu = run.get("next_up") or []
+    if _nu:
+        out.append("<h2>Next up (not suggestions)</h2><ol>" + "".join(
+            f"<li>[{escape(str(r.get('category')))}] {escape(str(r.get('build') or r.get('opportunity') or ''))}"
+            f" - {escape(str(r.get('why') or ''))}</li>" for r in _nu) + "</ol>")
     slots = run.get("slots") or []
     if slots:
         out.append("<h2>What runs now</h2><table><tr><th>Slot</th><th>Current model</th><th>Best new candidate</th></tr>")

@@ -17,7 +17,7 @@ PROTOTYPES = Path(__file__).resolve().parents[1] / "prototypes"
 NOW = datetime(2026, 12, 19, 6, 0, tzinfo=timezone.utc)
 SINCE = NOW - timedelta(days=7)
 DAY = 86400
-ENTRY_KEYS = {"key", "title", "url", "slots", "reasons", "flags", "fit", "likes", "source", "type"}
+ENTRY_KEYS = {"key", "title", "url", "slots", "reasons", "why", "flags", "fit", "likes", "source", "type"}
 
 
 def _load(path, name):
@@ -99,6 +99,37 @@ class DailyPageWindowTests(unittest.TestCase):
         data = self.build()
         self.assertTrue(data["timeline"])
         self.assertTrue(all(d["day"] >= SINCE.strftime("%Y-%m-%d") for d in data["timeline"]), data["timeline"])
+
+    def issue(self, key, days_ago, legacy=False):
+        ledger = Ledger(self.state / "ledger.db")
+        ledger.add_suggestion(key, f"fp-{key}-{days_ago}-{legacy}", NOW.timestamp() - days_ago * DAY,
+                              "legacy" if legacy else "one-source", key, legacy=legacy)
+        ledger.db.commit()
+        ledger.close()
+
+    def test_a_suggestion_issued_this_week_shows_even_when_the_upload_is_older_than_the_window(self):
+        """21/12 rehearsal on real data: the top suggestion was an upload from 12 Dec, older than the 7-day page
+        window, so the page listed one worth-testing model while the run had issued two."""
+        self.issue("old-test", days_ago=1)
+        data = self.build()
+        self.assertEqual(sorted(e["key"] for e in data["tests"]), ["kept-test", "old-test"])
+        self.assertTrue(all(d["day"] >= SINCE.strftime("%Y-%m-%d") for d in data["timeline"]), data["timeline"])
+
+    def test_an_old_upload_whose_suggestion_is_over_a_week_old_or_legacy_stays_off_the_page(self):
+        self.issue("old-test", days_ago=8)
+        self.assertEqual([e["key"] for e in self.build()["tests"]], ["kept-test"])
+        self.issue("old-test", days_ago=1, legacy=True)
+        self.assertEqual([e["key"] for e in self.build()["tests"]], ["kept-test"])
+
+    def test_the_console_lists_the_issued_older_upload_too(self):
+        self.issue("old-test", days_ago=1)
+        out = self.state / "data.js"
+        _load(PROTOTYPES / "console" / "build_console_data.py", "build_console_data_under_test").main(
+            str(self.state), str(out))
+        raw = out.read_text()
+        data = json.loads(raw[raw.index("=") + 1:].strip().rstrip(";"))
+        self.assertIn("old-test-7B", [v["name"] for v in data["variants"]])
+        self.assertEqual(sorted(e["key"] for e in data["tests"]), ["kept-test", "old-test"])
 
     def test_the_console_variants_use_the_same_window(self):
         out = self.state / "data.js"

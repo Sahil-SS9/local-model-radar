@@ -223,6 +223,14 @@ def _status(data_dir):
     at = datetime.fromisoformat(s["data_at"]).strftime("%d %b %Y %H:%M UTC")
     print(f"Model Radar: data from {at}{' (more than 30 hours old)' if s['stale'] else ''}")
     print(f"{s['counts']['worth_testing']} worth testing, {s['counts']['watching']} watching")
+    b = s.get("budget") or {}
+    if b:
+        print(f"Recommendations: {b.get('issued_this_run', 0)} issued now, {b.get('queued_this_run', 0)} queued, "
+              f"{b.get('other_builds_this_run', 0)} other builds, {b.get('suggestions_7d', 0)} in the last 7 days "
+              f"(cap {b.get('cap')})")
+        if b.get("over_ceiling"):
+            print(f"Weekly limit of {b.get('cap')} exceeded by {b['over_ceiling']}: proven upgrades are never "
+                  f"held back by the weekly limit.")
     for row in s["worth_testing"]:
         print(f"  - {row['title']} ({', '.join(row['machines']) or 'no machine'}): {row['why'] or ''}")
     for m in s["machines"]:

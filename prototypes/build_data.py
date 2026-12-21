@@ -89,11 +89,24 @@ def in_window(item, first_seen, since):
     return first_seen >= datetime.fromisoformat(since.replace("Z", "+00:00")).timestamp()
 
 
+def issued_keys(db, generated_at):
+    """Uploads behind a suggestion issued in the 7 days before this run (never the legacy seed). They stay on the
+    page whatever their upload date: a suggestion for a model released before the page window must not vanish."""
+    now = datetime.fromisoformat(generated_at.replace("Z", "+00:00")).timestamp()
+    try:
+        rows = db.execute("SELECT rep_key FROM suggestions WHERE legacy = 0 AND issued_at > ? AND issued_at <= ?",
+                          (now - 7 * 86400, now)).fetchall()
+    except sqlite3.OperationalError:  # a ledger from before suggestions were recorded
+        return set()
+    return {r[0] for r in rows}
+
+
 def _entry(key, item, res):
     """A watchlist row, in the shape the radar's own run lists use."""
     return dict(key=key, title=item.get("title"), url=item.get("url"), slots=res.get("slots"),
-                reasons=res.get("reasons"), flags=res.get("flags"), fit=res.get("fit"), likes=item.get("likes"),
-                source=item.get("source"), type=res.get("type") or model_type(item)["type"])
+                reasons=res.get("reasons"), why=res.get("why"), flags=res.get("flags"), fit=res.get("fit"),
+                likes=item.get("likes"), source=item.get("source"),
+                type=res.get("type") or model_type(item)["type"])
 
 
 def _json(path):
@@ -125,9 +138,10 @@ def main(state_dir, out_path):
     for r in db.execute("SELECT key, result, sorted_at FROM dispositions"):
         disp[r["key"]], judged[r["key"]] = json.loads(r["result"]), r["sorted_at"]
     items = {}
+    issued = issued_keys(db, run["generated_at"])
     for r in db.execute("SELECT key, data, first_seen FROM items WHERE kind='model'"):
         item = json.loads(r["data"])
-        if in_window(item, r["first_seen"], run["since"]):
+        if in_window(item, r["first_seen"], run["since"]) or r["key"] in issued:
             items[r["key"]] = item
     recipes = [json.loads(r["data"]) for r in db.execute("SELECT data FROM items WHERE kind IN ('recipe','recipe-repo')")]
     db.close()
@@ -145,7 +159,7 @@ def main(state_dir, out_path):
         if not res:
             continue
         day = (item.get("created_at") or "")[:10]
-        if day:
+        if day and day >= run["since"][:10]:  # an issued suggestion for an older upload is listed, not charted
             timeline[day][res["disposition"]] += 1
         fam = board.match(item_family(item))
         if not fam:
@@ -161,6 +175,7 @@ def main(state_dir, out_path):
         if order[res["disposition"]] > order[f["status"]]:
             f["status"], f["example"], f["url"] = res["disposition"], item.get("id"), item.get("url")
             f["reasons"] = res.get("reasons", [])[-2:]
+            f["why"] = res.get("why") or (res.get("reasons") or [None])[0]
         if "dropped-on-one-source" in res.get("flags", []) and f["status"] == "ignore":
             f["status"] = "dropped"
         f["slots"].update(res.get("slots") or [])
@@ -274,6 +289,7 @@ def main(state_dir, out_path):
         "engine_catalogue": run.get("engine_catalogue", []), "engines_untracked": run.get("engines_untracked", []),
         "types": run.get("types", {}),
     }
+    db.close()
     Path(out_path).write_text(json.dumps(data, default=list))
     print(json.dumps({"families": len(out_fams), "with_params": sum(1 for f in out_fams if f["params_b"]),
                       "params_from_hf": sum(1 for f in out_fams if f["params_from"] == "hf"),

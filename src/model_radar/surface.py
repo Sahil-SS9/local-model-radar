@@ -72,7 +72,7 @@ def _labels(data):
 def _row(entry, labels):
     return {"title": entry.get("title"), "url": entry.get("url"),
             "machines": [labels.get(s, s) for s in entry.get("slots") or []],
-            "why": (entry.get("reasons") or [None])[0]}
+            "why": entry.get("why") or (entry.get("reasons") or [None])[0]}
 
 
 def _machine(live):
@@ -103,6 +103,8 @@ def summary(page_dir, now=None, limit=5):
         "data_at": data["generated_at"],
         "stale": age.total_seconds() > STALE_HOURS * 3600,
         "counts": {"worth_testing": len(tests), "watching": len(watch)},
+        "budget": data.get("budget") or {},
+        "next_up": data.get("nextUp") or [],
         "worth_testing": [_row(t, labels) for t in tests[:max(1, int(limit))]],
         "machines": [_machine(live) for live in data.get("live") or []],
         "source_problems": [{"source": h.get("source"), "status": h.get("status"), "detail": h.get("detail")}

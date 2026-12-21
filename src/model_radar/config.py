@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from model_radar.claims import load as load_claims
+
 ROOT = Path(__file__).resolve().parents[2]  # the repo (plugin) root
 CONFIG_DIR = ROOT / "config"
 
@@ -25,7 +27,8 @@ def validate(cfg, slots, watch):
         seen.add(sid)
         if slot.get("box") not in boxes:
             raise ConfigError(f"slot {sid} names unknown box {slot.get('box')!r}")
-    for key in ("hf_labs", "hf_quantisers", "hf_trending_tasks", "github_engines", "x_handles", "recipe_sites"):
+    for key in ("hf_labs", "hf_quantisers", "hf_trending_tasks", "github_engines", "x_handles", "recipe_sites",
+                "hf_creators"):
         if key not in watch:
             raise ConfigError(f"watch list is missing {key}")
 
@@ -38,4 +41,6 @@ def load_config(config_dir=CONFIG_DIR):
     validate(cfg, slots, watch)
     profiles = json.loads((d / "profiles.json").read_text()) if (d / "profiles.json").exists() else {}
     engines = json.loads((d / "engines.json").read_text()).get("engines", []) if (d / "engines.json").exists() else []
-    return {"radar": cfg, "slots": slots, "watch": watch, "profiles": profiles, "engines": engines}
+    claims, claim_problems = load_claims(d / "claims.json") if (d / "claims.json").exists() else ([], [])
+    return {"radar": cfg, "slots": slots, "watch": watch, "profiles": profiles, "engines": engines,
+            "claims": claims, "claim_problems": claim_problems}

@@ -6,6 +6,7 @@ Sahil turns testing on", not "will be tested".
 import re
 from datetime import datetime
 
+from model_radar import claims as claims_mod
 from model_radar.scores import SIZE_RE, bits_for, family_key, is_partial, item_family, retention, size_from_name
 
 ORDER = {"ignore": 0, "watch": 1, "test": 2, "alert": 3}
@@ -79,7 +80,39 @@ def capacity_targets(slots, modality, cfg):
     return targets
 
 
-def fit_one(cap, ladder, params, variants, floor, llm=True):
+def measured_retention(quality, build, bits):
+    """Measured top-1 agreement for this exact build (repo id/revision) and quant, or None (R1 G3).
+
+    A measurement is bound to a stable artifact identity: the same build string and the same quant bits
+        (nominal or effective, exactly). Unknown identity, another build, another quant, close bits or a KL-only
+    claim -> None, so the generic bit-width prior is used and clearly labelled an estimate. KL is display
+    only: there is no universal KL-to-percent conversion here."""
+    if not quality or not build or bits is None:
+        return None
+    for q in quality:
+        if not isinstance(q, dict) or q.get("build") != build:
+            continue
+        if q.get("metric") != "top1_agreement":
+            continue  # KL / other metrics: display only
+        v = q.get("value")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0 <= v <= 1):
+            continue
+        for b in (q.get("bits"), q.get("bits_effective")):
+            if isinstance(b, (int, float)) and not isinstance(b, bool) and abs(b - bits) < 1e-6:
+                return float(v)
+    return None
+
+
+def _ret(bits, params, measured):
+    """Measured quality retention when a card gives it; the bit-width prior otherwise (Sahil 20/12)."""
+    if measured is not None:
+        got = measured(bits)
+        if got is not None:
+            return got
+    return retention(bits, params)
+
+
+def fit_one(cap, ladder, params, variants, floor, llm=True, measured=None):
     """Largest build that fits the room and, for language models, keeps the quality floor."""
     if variants:
         best = None
@@ -87,14 +120,14 @@ def fit_one(cap, ladder, params, variants, floor, llm=True):
             if v["gb"] > cap:
                 continue
             bits = bits_for(v["label"], v["gb"], params) if llm else None
-            if bits is not None and retention(bits, params) < floor:
+            if bits is not None and _ret(bits, params, measured) < floor:
                 continue
             best = v
         return f"{best['label']} ({best['gb']:.1f} GB)" if best else None
     if params:
         for bits in ladder:
             gb = params * bits / 8 / 1e9
-            if gb <= cap and (not llm or retention(bits, params) >= floor):
+            if gb <= cap and (not llm or _ret(bits, params, measured) >= floor):
                 return f"~{bits:g}-bit est ({gb:.1f} GB)"
     return None
 
@@ -116,7 +149,7 @@ def proven_fits(item, proven, base_params=None, variants=None):
     return out
 
 
-def recipe_fit(recs, cap_gb, params, floor, llm=True):
+def recipe_fit(recs, cap_gb, params, floor, llm=True, measured=None):
     """How a published recipe runs a model on one box: (text, low_bit, offload). The best stated bit width
     counts; with none stated, the most bits that fit the box's room for weights stands in (an upper bound)."""
     offload = any(r.get("offload") for r in recs)
@@ -133,7 +166,7 @@ def recipe_fit(recs, cap_gb, params, floor, llm=True):
         return "proven by a published recipe (bits not stated)", False, offload
     if offload:
         text += ", experts in system RAM (slower)"
-    low = llm and retention(bits, params) < floor
+    low = llm and _ret(bits, params, measured) < floor
     return text + (" (below the quality floor)" if low else ""), low, offload
 
 
@@ -150,8 +183,52 @@ def _too_early(item, now_ts):
     return now_ts - created < EARLY_DAYS * 86400
 
 
+RESTRICTED_RE = re.compile(r"(?i)(uncensor|abliterat|obliterat|heretic)")
+CAP_FLAGS = ("pickle-only", "partial-model", "param-mismatch", "non-commercial-licence", "restricted", "gated",
+             "remote-code")
+
+
+def restricted_build(item, name):
+    """Uncensored, abliterated, obliterated, gated or remote-code builds: restricted manual review only."""
+    if RESTRICTED_RE.search(name or ""):
+        return True
+    return any(RESTRICTED_RE.search(str(t)) for t in (item.get("tags") or []))
+
+
+HELD_CAUSES = (("restricted", "an uncensored or abliterated build, for manual review only"),
+               ("remote-code", "it needs remote code from the repo to run"),
+               ("gated", "the repo is gated"),
+               ("pickle-only", "it ships pickle files only"),
+               ("partial-model", "it is part of a model, not a whole one"),
+               ("param-mismatch", "its stated size does not match its files"),
+               ("non-commercial-licence", "its licence is non-commercial"))
+
+
+def held_cause(flags, candidates, size_unknown, disputed):
+    """Why an upload that earned a suggestion is kept on watch, in plain words; "" when nothing holds it."""
+    causes = [text for flag, text in HELD_CAUSES if flag in flags]
+    if size_unknown:
+        causes.append("its size is unknown")
+    if candidates == ["pair"]:
+        causes.append("it fits only across both Sparks")
+    if disputed:
+        causes.append("the sources disagree")
+    return "; ".join(causes)
+
+
+def eligibility_ceiling(cfg, flags, candidates, size_unknown):
+    """G1: the highest disposition the eligibility facts allow. Facts only, never parsed from reason text."""
+    if not candidates:
+        return "ignore"
+    if candidates == ["pair"] or size_unknown:
+        return "watch"
+    if set(CAP_FLAGS) & set(flags):
+        return "watch"
+    return "alert"
+
+
 def classify_model(item, cfg, slots, watch, variants=None, base_params=None, scoreboard=None, proven=None,
-                   best_known=None, now_ts=None):
+                   best_known=None, now_ts=None, claims=None):
     reasons, flags = [], []
     name = (item.get("id") or "").split("/")[-1]
     author = item.get("author")
@@ -199,6 +276,8 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
         flags.append("remote-code")
     if item.get("gated"):
         flags.append("gated")
+    if restricted_build(item, name):
+        flags.append("restricted")
     if base_params and real_params and relation in ("finetune", "merge"):
         for b in bases:
             bp = base_params.get(b)
@@ -219,12 +298,16 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
     targets = capacity_targets(slots, modality, cfg)
     ladder = LLM_BITS if modality == "llm" else OTHER_BITS
     fit, candidates = {}, []
+    quality = cfg.get("quality_claims") or []
+    build = item.get("id") or ""
+    measured = ((lambda bits: measured_retention(quality, build, bits)) if quality and build else None)
     if params or vlist:
         for key in sorted(targets, key=lambda k: k == "spark_pair"):
             if key == "spark_pair" and "spark" in fit:
                 continue
             t = targets[key]
-            f = fit_one(t["cap"], ladder, params, vlist, cfg.get("quant_quality_floor", 0.97), modality == "llm")
+            f = fit_one(t["cap"], ladder, params, vlist, cfg.get("quant_quality_floor", 0.97), modality == "llm",
+                        measured=measured)
             if f:
                 fit[key] = f
                 candidates.extend(t["slots"])
@@ -233,17 +316,19 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
     size_unknown = not params and not vlist
     floor = cfg.get("quant_quality_floor", 0.97)
     for box, recs in sorted(proven_fits(item, proven, base_params, variants).items()):
-        if box in targets and box not in fit:  # a published recipe running it on this box beats the size maths
-            text, low, offload = recipe_fit(recs, targets[box]["cap"], params, floor, modality == "llm")
-            fit[box] = text
-            candidates.extend(s for s in targets[box]["slots"] if s not in candidates)
-            if "proven-fit" not in flags:
-                flags.append("proven-fit")
-            if low:
-                flags.append(f"low-bit-fit:{box}")
-            if offload:
-                flags.append(f"offload-fit:{box}")
-            size_unknown = False
+        if box in targets:  # a published recipe running it on this box beats the size maths (R1 G3: always check)
+            text, low, offload = recipe_fit(recs, targets[box]["cap"], params, floor, modality == "llm",
+                                            measured=measured)
+            if box not in fit or not low:
+                fit[box] = text
+                candidates.extend(s for s in targets[box]["slots"] if s not in candidates)
+                if "proven-fit" not in flags:
+                    flags.append("proven-fit")
+                if low:
+                    flags.append(f"low-bit-fit:{box}")
+                if offload:
+                    flags.append(f"offload-fit:{box}")
+                size_unknown = False
     if "spark" in fit and "spark_pair" in fit:  # one Spark is enough, so pair mode is not a real option
         fit.pop("spark_pair")
         candidates = [c for c in candidates if c != "pair"]
@@ -253,14 +338,21 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
     candidates = [s for s in inc_slots if s in candidates] + [s for s in candidates if s not in inc_slots]
     labs, quants = set(watch.get("hf_labs", [])), set(watch.get("hf_quantisers", []))
     is_lab, is_quant = author in labs, author in quants
+    is_creator = author in set(watch.get("hf_creators", []))
     trusted = bool(item.get("trusted"))
     likes, downloads = item.get("likes") or 0, item.get("downloads") or 0
     tr = cfg["traction"]
 
     # Download counts are inflated by mirrors and bots, so they only count alongside some likes.
     hot = likes >= tr["min_likes"] or (downloads >= tr["min_downloads"] and likes >= tr.get("min_likes_with_downloads", 0))
+    strong = (likes >= tr.get("strong_likes", 500) or
+              (downloads >= tr.get("strong_downloads", 100000) and likes >= tr.get("strong_downloads_min_likes", 200)))
+    lab_release = is_lab and relation is None and likes >= tr.get("lab_release_likes", 100)
+    quant_qual = (is_quant and likes >= tr.get("quant_min_likes", 200)
+                  and downloads >= tr.get("quant_min_downloads", 10000))
+
     if not candidates and size_unknown:
-        if is_lab or is_quant or inc_slots or trusted or hot:
+        if is_lab or is_quant or is_creator or inc_slots or trusted or hot or strong:
             reasons.append("size unknown: check the repo before deciding where it could run")
             return out("watch", (), fit)
         reasons.append("size unknown and low signal")
@@ -268,111 +360,256 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
             flags.append("too-early")
         return out("ignore", (), fit)
     if not candidates:
-        if is_lab or is_quant or inc_slots or trusted:
+        if is_lab or is_quant or is_creator or trusted or strong:
             reasons.append("too big for our boxes even at aggressive quantisation; watch for recipes")
             return out("watch", (), fit)
         reasons.append("does not fit any of our boxes")
         return out("ignore", (), fit)
+
     if candidates == ["pair"]:
         disposition = "watch"
         reasons.append("fits only across both Sparks (pair link not yet proven)")
+    elif size_unknown and (is_lab or is_quant or is_creator or trusted or hot or strong):
+        # an unknown size is a reason to look only when there is a signal; a low-signal upload falls through to the
+        # low-signal rules below (it used to be watched whatever its traction, which filled the watch list)
+        disposition = "watch"
+        reasons.append("size unknown: check the repo before deciding where it could run")
     elif is_lab and relation is None:
-        disposition = "alert"
-        reasons.append(f"new release from {author}")
-    elif inc_slots and (is_quant or is_lab or trusted or likes >= tr["incumbent_derivative_min_likes"]):
+        disposition = "alert" if lab_release else "watch"
+        if lab_release:
+            flags.append("reputation")
+        reasons.append(f"new release from {author}" + ("" if lab_release else
+                       f" (below the lab traction threshold: {likes} likes)"))
+    elif strong:
         disposition = "test"
-        labels = ", ".join(incumbents[b]["label"] for b in bases if b in incumbents)
-        reasons.append(f"new {relation or 'variant'} of the {labels} model"
-                       + (f" from trusted quantiser {author}" if is_quant else ""))
+        flags.append("traction")
+        reasons.append(f"strong traction ({likes} likes, {downloads} downloads): worth testing with no benchmark yet")
+    elif lab_release:
+        disposition = "test"
+        flags.append("reputation")
+        reasons.append(f"watched lab release with traction ({likes} likes): worth testing")
+    elif quant_qual:
+        disposition = "test"
+        flags.append("reputation")
+        reasons.append(f"trusted quantiser with traction ({likes} likes, {downloads} downloads): worth testing")
     elif inc_slots and not hot:
         reasons.append("low-signal variant of a current model (stranger, little traction)")
         if _too_early(item, now_ts):
             flags.append("too-early")
         return out("ignore", candidates, fit)
-    elif is_lab:
-        disposition = "watch"
-        reasons.append(f"new upload from watched lab {author}")
-    elif is_quant and hot:
-        disposition = "watch"
-        reasons.append(f"new upload from trusted quantiser {author} with traction ({likes} likes)")
-    elif trusted:
-        disposition = "watch"
-        reasons.append("shared by a trusted person")
     elif hot:
         disposition = "watch"
-        reasons.append(f"trending ({likes} likes, {downloads} downloads)")
+        tags = [t for t, on in ((f"watched lab {author}", is_lab), (f"trusted quantiser {author}", is_quant),
+                                (f"creator {author}", is_creator), ("trusted referral", trusted)) if on]
+        reasons.append(f"trending ({likes} likes, {downloads} downloads)"
+                       + ("; " + ", ".join(tags) if tags else ""))
+    elif is_lab or is_creator or trusted:
+        disposition = "watch"
+        reasons.append(f"discovery signal only (not a test): {author}")
     else:
         reasons.append("low signal: unknown author and little traction")
         if _too_early(item, now_ts):
             flags.append("too-early")
         return out("ignore", candidates, fit)
 
-    if "pickle-only" in flags:
-        disposition = _cap(disposition, "watch")
-        reasons.append("pickle-only weights: unsafe to load")
-    if "param-mismatch" in flags:
-        disposition = _cap(disposition, "watch")
-    if lic == "non-commercial":
-        disposition = _cap(disposition, "watch")
-        reasons.append(f"non-commercial licence ({item.get('licence')})")
-    if size_unknown or "partial-model" in flags:
-        disposition = _cap(disposition, "watch")
+    disputed_all = False
+    win_text = []  # the win sentence, so finish() can drop exactly it when a rule holds the upload back
+
+    def finish(disposition, candidates, fit, benchmark=None, confirmed=False, recommended=None):
+        """G1: apply the eligibility ceiling, the alert rule and strip misleading flags after any cap."""
+        final = _cap(disposition, eligibility_ceiling(cfg, flags, candidates, size_unknown))
+        if disputed_all:
+            final = _cap(final, "watch")  # disputed evidence stays watch: nothing may promote it (G1)
+        if final == "alert" and not confirmed:
+            final = "test"  # only a confirmed independent win may retain an otherwise eligible alert
+        if ORDER[final] < ORDER["test"]:
+            for f in ("confirmed", "one-source", "claim-only"):
+                if f in flags:
+                    flags.remove(f)
+            reasons[:] = [r for r in reasons if "beats the current model" not in r
+                          and "ahead of the current model" not in r and r not in win_text]
+            if ORDER[disposition] >= ORDER["test"]:  # it earned a suggestion and a rule holds it back: say which
+                cause = held_cause(flags, candidates, size_unknown, disputed_all)
+                if cause:
+                    reasons.append("held on watch: " + cause)
+        r = out(final, candidates, fit)
+        r["why"] = why_from(reasons, flags)
+        if recommended is not None:
+            r["recommended_slots"] = sorted(recommended)
+        if benchmark is not None:
+            r["benchmark"] = benchmark
+        return r
+
+    if candidates == ["pair"] or size_unknown:
+        return finish(disposition, candidates, fit)
+
     if scoreboard is not None:
-        return _benchmark_gate(item, cfg, slots, scoreboard, best_known, disposition, candidates, fit, out,
-                               reasons, flags, base_params, variants)
-    return out(disposition, candidates, fit)
+        ev = _slot_evidence(item, cfg, slots, scoreboard, candidates, best_known, base_params, variants,
+                            claims=claims)
+        fam, detail, wins = ev["fam"], ev["detail"], ev["wins"]
+        if fam is None:
+            flags.append("no-benchmark")
+            reasons.append("no benchmark yet")
+        if ev["drop"]:
+            flags.append(ev["drop_flag"])
+            reasons.append(ev["drop_reason"])
+            return finish("ignore", (), fit, {"family": fam, "slots": detail})
+        if ev["disputed"]:
+            reasons.append("disputed independent evidence on: " + ", ".join(sorted(ev["disputed"]))
+                           + " (stays watch: no conflicting evidence may promote it)")
+            disputed_all = (not wins) and set(ev["disputed"]) == set(candidates)
+        if ev.get("compared") and not wins and ORDER[disposition] >= ORDER["test"] \
+                and ({"traction", "reputation"} & set(flags)):
+            disposition = "watch"
+            reasons.append("a quality comparison exists for this model and does not show a win: the "
+                           "reputation/traction fast-forward does not apply")
+        if wins:
+            if ORDER[disposition] < ORDER["test"]:
+                disposition = "test"
+            if any(v == "confirmed" for v in wins.values()):
+                flags.append("confirmed")
+            elif any(v == "one-source" for v in wins.values()):
+                flags.append("one-source")
+            elif any(v == "claim" for v in wins.values()):
+                flags.append("claim-only")
+            win_text.append(_win_reason(wins, detail, slots))
+            reasons.insert(0, win_text[0])
+        return finish(disposition, candidates, fit, {"family": fam, "slots": detail},
+                      confirmed=any(v == "confirmed" for v in wins.values()), recommended=wins)
+    return finish(disposition, candidates, fit)
 
 
-def _benchmark_gate(item, cfg, slots, board, best_known, disposition, candidates, fit, out, reasons, flags,
-                    base_params=None, variants=None):
-    """Drop what is beaten in every slot it fits; only a proven win (2+ sources) can be worth testing."""
+
+WIN_FLAGS = ("confirmed", "one-source", "claim-only")
+_HELD_PREFIX = ("held on watch: ", "a quality comparison exists", "disputed independent evidence")
+_SOFT_PREFIX = ("strong traction", "watched lab release", "trusted quantiser with traction", "new release from")
+
+
+def why_from(reasons, flags):
+    """R5: the one-line headline decided in the grader: win reason, else reputation/traction, else the queued or
+    other-build reason, else the last reason as before."""
+    reasons = list(reasons or [])
+    flags = flags or []
+    for r in reasons:  # waiting for a place, or another build of a suggested model
+        if r.startswith(("queued: ", "another build of ")):
+            return r
+    for r in reasons:  # held back or blocked: the reason it is not a suggestion leads, never "worth testing"
+        if r.startswith(_HELD_PREFIX):
+            return r
+    if any(f in flags for f in WIN_FLAGS) and reasons:
+        return reasons[0]
+    for r in reasons:
+        if r.startswith(_SOFT_PREFIX):
+            return r
+    return reasons[-1] if reasons else ""
+
+
+def _win_reason(wins, detail, slots):
+    """R4: the first reason a winning model leads with - winning slot, incumbent, margin and source."""
+    by_id = {s["id"]: s for s in slots}
+    order = {"confirmed": 3, "one-source": 2, "claim": 1}
+
+    def rank(sid):
+        d = detail.get(sid) or {}
+        return (order.get(wins[sid], 0), float(d.get("coverage") or 0), float(d.get("steps") or 0))
+
+    ordered = sorted(wins, key=rank, reverse=True)
+    sid = ordered[0]
+    slot = by_id.get(sid) or {}
+    d = detail.get(sid) or {}
+    label = slot.get("label") or sid
+    inc = slot.get("benchmark_family") or slot.get("incumbent") or "the current model"
+    diff = d.get("diff")
+    pts = (f"about {abs(round(diff))} points ahead of {inc} for {label}"
+           if diff is not None else f"ahead of {inc} for {label}")
+    srcs = d.get("sources_list") or []
+    kind = wins[sid]
+    if kind == "claim":
+        sentence = f"{pts} on published numbers only (a claim, not tested by us)"
+    elif kind == "one-source":
+        source = f" ({srcs[0]})" if srcs else ""
+        sentence = f"{pts} on one independent source{source}: worth testing, not confirmed"
+    else:
+        source = f" ({', '.join(str(x) for x in srcs)})" if srcs else ""
+        sentence = f"{pts} on {len(srcs) or 2} independent sources{source}: confirmed"
+    rest = [by_id.get(x, {}).get("label") or x for x in ordered[1:]]
+    if rest:
+        sentence += "; also ahead in " + ", ".join(rest)
+    return sentence
+
+
+def _slot_evidence(item, cfg, slots, board, candidates, best_known=None, base_params=None, variants=None,
+                   claims=None):
+    """G1: per-slot outcomes from the scoreboard. A win is per slot; a loss drops that slot only."""
     bcfg = cfg.get("benchmarks", {})
     margin = bcfg.get("margin", 3.0)
     gap = bcfg.get("one_source_gap")
     by_id = {s["id"]: s for s in slots}
-    fam = board.match(item_family(item, base_params, variants))
-    if fam is None:
-        flags.append("no-benchmark")
-        reasons.append("no benchmark yet")
-        result = out(_cap(disposition, "watch"), candidates, fit)
-        result["benchmark"] = {"family": None}
-        return result
-    kept, proven_win, detail = [], False, {}
+    fam_key = item_family(item, base_params, variants)
+    fam = board.match(fam_key) if board is not None else None
+    detail, wins, losses, disputed = {}, {}, set(), set()
     for sid in candidates:
-        slot = by_id[sid]
+        slot = by_id.get(sid) or {}
         weights = slot.get("purposes") or {}
-        if not weights:
-            kept.append(sid)
-            continue
+        d = {"vs_current": None, "win": None}
         inc = board.match(family_key(slot.get("benchmark_family") or "")) if slot.get("benchmark_family") else None
-        if inc == fam:
-            detail[sid] = {"vs_current": "same model", "best": None}
-            kept.append(sid)
-            proven_win = True  # a new build of what already runs there
-            continue
-        v_inc = board.compare(fam, inc, weights, margin, gap) if inc else {"verdict": "insufficient"}
-        best = (best_known or {}).get(sid)
-        v_best = (board.compare(fam, best, weights, margin, gap) if best and best not in (fam, inc)
-                  else {"verdict": "insufficient"})
-        detail[sid] = {"vs_current": v_inc["verdict"], "vs_best": v_best["verdict"], "best": best,
-                       "diff": v_inc.get("diff") if v_inc.get("diff") is not None else v_best.get("diff")}
-        if {"below", "below-one-source"} & {v_inc["verdict"], v_best["verdict"]}:
-            continue
-        kept.append(sid)
-        if v_inc["verdict"] == "beats":
-            proven_win = True
-    if not kept:
-        strong = any("below" in (d.get("vs_current"), d.get("vs_best")) for d in detail.values())
-        flags.append("outclassed" if strong else "dropped-on-one-source")
-        reasons.append(("outclassed in every slot it fits: " if strong else
-                        "dropped on one source (well behind, nothing says otherwise): ") + "; ".join(
-            f"{sid} by {'the current model' if d.get('vs_current', '').startswith('below') else d.get('best')}"
-            + (f" ({d['diff']:+.0f})" if d.get("diff") is not None else "") for sid, d in detail.items()))
-        result = out("ignore", (), fit)
-    else:
-        if ORDER[disposition] >= ORDER["test"] and not proven_win:
-            disposition = "watch"
-            reasons.append("benchmarks do not show it beating the current model yet")
-        result = out(disposition, kept, fit)
-    result["benchmark"] = {"family": fam, "slots": detail}
-    return result
+        verdict = None
+        if fam is not None and inc == fam:
+            d["vs_current"] = "same-model"
+            detail[sid] = d
+            continue  # same family is not a win: default watch unless build-specific evidence (G1)
+        if fam is not None:
+            v = board.compare(fam, inc, weights, margin, gap) if inc and weights else {"verdict": "insufficient"}
+            best = (best_known or {}).get(sid)
+            vb = (board.compare(fam, best, weights, margin, gap)
+                  if best and best not in (fam, inc) and weights else {"verdict": "insufficient"})
+            d.update({"vs_current": v.get("verdict"), "diff": v.get("diff"), "coverage": v.get("coverage"),
+                      "missing": v.get("missing"), "sources": v.get("sources"),
+                      "sources_list": v.get("sources_list"), "steps": v.get("steps"),
+                      "vs_best": vb.get("verdict"), "best": best})
+            if vb.get("verdict") in ("below", "below-one-source"):
+                losses.add(sid)  # loses to the best known alternative in this slot too
+                detail[sid] = d
+                continue
+            verdict = v.get("verdict")
+        # R1 review fix 2: a claim may promote only where there is NO comparable independent evidence (an
+        # insufficient-but-measured comparison or an adverse one is not a loophole), only for this exact build
+        # (repo id), and only against a control naming the incumbent's build family.
+        claim_try = fam is None or (verdict == "insufficient" and not (d.get("coverage") or 0))
+        if claim_try and claims and inc and weights:
+            build = item.get("id") or ""
+            cand_rows = [c for c in claims if c.get("build") == build
+                         and family_key(c.get("family") or "") == fam_key]
+            inc_rows = [c for c in claims if family_key(c.get("build") or "") == inc]
+            res = claims_mod.compare(cand_rows, inc_rows, weights)
+            d["claim"] = {"verdict": res.get("verdict"), "matched": res.get("matched") or [],
+                          "coverage": res.get("coverage")}
+            if res.get("verdict") == "claim-win":
+                wins[sid] = "claim"
+        elif verdict == "beats":
+            wins[sid] = "confirmed"
+        elif verdict == "beats-one-source":
+            wins[sid] = "one-source"
+        elif verdict in ("below", "below-one-source"):
+            losses.add(sid)
+        elif verdict == "disputed":
+            disputed.add(sid)
+        detail[sid] = d
+    drop = bool(candidates) and set(candidates) <= losses
+    strong_loss = any((detail.get(s) or {}).get("vs_current") == "below" for s in losses)
+    drop_flag = "outclassed" if strong_loss else "dropped-on-one-source"
+    drop_reason = ("outclassed in every slot it fits: " if strong_loss else "dropped on one source, well behind: ") + "; ".join(
+        f"{sid} {detail.get(sid, {}).get('vs_current')}"
+        + (f" ({detail[sid]['diff']:+.1f})" if detail.get(sid, {}).get("diff") is not None else "")
+        for sid in sorted(set(candidates)))
+    def _has_comparison(d):
+        v = (d or {}).get("vs_current")
+        if v is None or v == "same-model":
+            return False
+        if v == "insufficient":
+            return (d or {}).get("coverage") not in (None, 0, 0.0)  # measured but not enough: still evidence
+        return True
+
+    compared = any(_has_comparison(d) for d in detail.values())
+    return {"fam": fam, "detail": detail, "wins": wins, "losses": losses, "disputed": disputed,
+            "drop": drop, "drop_flag": drop_flag, "drop_reason": drop_reason, "compared": compared}
