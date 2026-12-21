@@ -81,6 +81,12 @@ MLX and CoreML go only to Apple silicon. Model Radar routes ONNX and OpenVINO bu
 this is a conservative recommendation policy, not a claim that those formats cannot run on accelerators.
 bitsandbytes builds are not recommended. Set the size's `kind` to `apple`, `cpu`, `nvidia` or `other`.
 The untouched example setup retains its original format rules, including its existing non-language-model handling.
+On CPU, Model Radar picks the smallest fitting build that keeps the quality floor and shows “fits, speed unknown”.
+
+To opt in to speed recipes for your own hardware, add precise match terms, for example
+`hermes model-radar hardware set my-gpu 'match=RTX 4090,4090'`. The first term also supplies a GitHub recipe search
+(up to three extra searches per run). Use a new size ID when replacing the physical hardware, so previously
+collected recipes are not associated with the replacement.
 
 ## The daily run
 

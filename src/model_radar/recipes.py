@@ -121,6 +121,53 @@ def box_of(text):
     return boxes
 
 
+# The opt-in matcher is deliberately conservative with free-text measurements: do not
+# attribute multi-chip, mobile, model-suffix or ambiguous mixed-card runs to a bare alias.
+_MULTI = re.compile(r"\b(?:[2-9]|[1-9][0-9]+)\s*x\s*(?=[a-z0-9])|\bx\s*(?:[2-9]|[1-9][0-9]+)\b|"
+                    r"\b(?:dual|triple|quad|pair of|two|three|four|multi gpu)\b|"
+                    r"\b(?:tp|tensor parallel|gpus)\s*[:=]\s*(?:[2-9]|[1-9][0-9]+)\b|"
+                    r"\b(?:[2-9]|[1-9][0-9]+)\s+(?:nvidia |geforce |amd )*(?:rtx|gtx|radeon|dgx|(?:30|40|50)\d{2})\b")
+_CARD = re.compile(r"\b(?:(?:rtx|gtx|rx)\s*(?:pro\s*)?\d{3,5}[a-z]*|"
+                   r"(?:30|40|50)\d{2}[a-z]*|(?:a|h|b|l|mi)\d{2,4}[a-z]*)\b")
+_GPU_SUFFIX = re.compile(r"\s+(?:ti|super|d|d v2|m|xt|xtx|mobile|laptop)\b")
+_MOBILE = re.compile(r"\b(?:laptop|mobile|max q|notebook)\b")
+
+
+def _hardware_text(text):
+    text = str(text or "").lower().replace("×", "x")
+    return re.sub(r"[\s_-]+", " ", text).strip()
+
+
+def _custom_boxes(text, hardware):
+    if not hardware:
+        return []
+    text = _hardware_text(text)
+    cards = list(_CARD.finditer(text))
+    if len({re.sub(r"^(rtx|gtx|rx)\s*", "", m[0]) for m in cards}) > 1:
+        return []
+    if "+" in text and len(cards) > 1:
+        return []
+    hits = []
+    for key, spec in hardware.items():
+        for alias in spec.get("match") or ():
+            term = _hardware_text(alias)
+            match = re.search(r"(?<![\w])" + re.escape(term) + r"(?![\w])", text) if term else None
+            if not match:
+                continue
+            if bool(_MULTI.search(text)) != bool(_MULTI.search(term)):
+                continue
+            # For an explicitly named multi-chip setup, do not accept a larger or
+            # differently described count elsewhere in the same row.
+            if any(m[0] not in term for m in _MULTI.finditer(text)):
+                continue
+            if _CARD.search(term) and (_GPU_SUFFIX.match(text[match.end():]) or
+                                      (_MOBILE.search(text) and not _MOBILE.search(term))):
+                continue
+            hits.append(key)
+            break
+    return hits
+
+
 OTHER_CARD = re.compile(r"(?i)rtx\s*pro\s*\d+|\b(4090|5090|4080|5080|a6000|a100|h100|h200|b200|l40s?|mi300)\b")
 SINGLE = re.compile(r"(?i)\b1 stream\b|single[- ]stream|\bone user\b|\b1 user\b|\bbatch(?:[ _]size)?\s*[=:]?\s*1\b|\bb=1\b|"
                     r"\btg\d+\b|\b1 slot\b|\bone request\b")
@@ -232,13 +279,14 @@ def _item(source, site, key, title, url, *, boxes, model=None, engine=None, quan
             "unverified": unverified, "note": note}
 
 
-def rigbase(payload):
+def rigbase(payload, hardware=None):
     """RigBase's free dataset (CC BY 4.0): every build with measured speeds, keeping each row's source."""
     out = []
     for b in (payload or {}).get("builds") or []:
         gpus = b.get("gpus") or ""
         build_boxes = box_of(f"{gpus} {b.get('title') or ''}")
-        if not any(x in OUR_BOXES for x in build_boxes):
+        legacy = any(x in OUR_BOXES for x in build_boxes)
+        if not legacy and not hardware:
             continue
         mixed = "+" in gpus and bool(OTHER_CARD.search(gpus))
         for r in b.get("results") or []:
@@ -246,12 +294,21 @@ def rigbase(payload):
                 continue
             res_text = f"{r.get('engine') or ''} {r.get('how') or ''}"
             boxes, gpu = build_boxes, gpus.split(";")[0].strip()
-            if mixed:  # a rig with several cards: file each result by the card it names
+            keep_legacy = legacy
+            if mixed:  # retain the existing 3090 result-level classification
                 if OTHER_CARD.search(res_text) and "3090" not in res_text:
-                    continue
+                    keep_legacy = False
                 m = re.search(r"(?i)rtx\s*3090(\s*ti)?", res_text)
                 if m:
                     boxes, gpu = ["rig_single"], m.group(0).upper().replace("RTX", "RTX ").replace("  ", " ").replace("TI", "Ti")
+            # Structured hardware is authoritative; result text can disqualify a
+            # match (another card or a multi-GPU run), but cannot by itself add one.
+            hardware_text = gpus or b.get("title") or ""
+            custom = [key for key in _custom_boxes(hardware_text, hardware)
+                      if key in _custom_boxes(f"{hardware_text} {res_text}", hardware)] if hardware else []
+            if not keep_legacy and not custom:
+                continue
+            boxes = list(dict.fromkeys((boxes if keep_legacy else []) + custom))
             spec = r.get("spec_decode") if r.get("spec_decode") not in (None, "", "none") else None
             out.append(_item("rigbase", "RigBase", f"{b.get('slug')}:{r['model']}:{r.get('engine')}:{r.get('quant')}",
                              b.get("title"), b.get("page_url"), boxes=boxes, model=r["model"],
@@ -261,6 +318,8 @@ def rigbase(payload):
                              cond=conditions(r.get("engine"), r.get("how"), r.get("context"), r.get("quant")),
                              agg=aggregates(" ".join(str(r.get(k) or "") for k in ("how", "context", "engine"))),
                              author=urllib.parse.urlsplit(b.get("source") or "").netloc or None))
+            if custom:
+                out[-1]["fits_us"] = True
     return out
 
 
@@ -351,29 +410,34 @@ def nvidia_forum(payload, base="https://forums.developer.nvidia.com"):
     return out
 
 
-def github_repos(payload):
-    """Community recipe repos from GitHub search: Spark and 3090 serving recipes with an engine or quant."""
+def github_repos(payload, hardware=None):
+    """Community recipe repos for shipped or explicitly matched hardware, with an engine or quant."""
     out = []
     for r in (payload or {}).get("items") or []:
         text = f"{r.get('name') or ''} {r.get('description') or ''}"
         boxes = box_of(text.replace("-", " "))
         engine = engine_of(text)
-        if not any(b in OUR_BOXES + ("more-sparks",) for b in boxes):
+        legacy = any(b in OUR_BOXES + ("more-sparks",) for b in boxes)
+        custom = _custom_boxes(text, hardware)
+        if not legacy and not custom:
             continue
+        boxes = list(dict.fromkeys((boxes if legacy else []) + custom))
         if not (engine or RELEVANT_REPO.search(text)):
             continue  # Spark tools that are not recipes (monitors, diagnostics) stay out
         out.append(_item("github", "GitHub", r["full_name"], r["full_name"], r.get("html_url"), boxes=boxes,
                          engine=engine, tok_s=tok_s_of(r.get("description")), created_at=r.get("created_at"),
                          author=(r.get("owner") or {}).get("login"), stars=r.get("stargazers_count"),
                          note=(r.get("description") or "")[:200] or None))
+        if custom:
+            out[-1]["fits_us"] = True
     return out
 
 
-def fetch_source(fetch, src, since):
+def fetch_source(fetch, src, since, hardware=None, *, extra_search=True):
     """Items from one configured source; raises on failure so the caller can record the source's health."""
     kind = src.get("kind")
     if kind == "rigbase":
-        return rigbase(fetch.get_json(src.get("url", "https://getrigbase.com/data/builds.json")))
+        return rigbase(fetch.get_json(src.get("url", "https://getrigbase.com/data/builds.json")), hardware)
     if kind == "sparkbench":
         return sparkbench(fetch.get_text(src.get("url", "https://sparkbench.dev/")))
     if kind == "gpuwerk":
@@ -382,9 +446,21 @@ def fetch_source(fetch, src, since):
         return nvidia_forum(fetch.get_json(src["url"]))
     if kind == "github":
         got, day = [], since.strftime("%Y-%m-%d")
-        for q in src.get("queries") or []:
+        def search(q):
             query = urllib.parse.quote(f"{q} pushed:>={day}", safe=":>=")
-            got += github_repos(fetch.get_json(f"{GH_API}/search/repositories?q={query}&sort=stars&per_page=30"))
+            return github_repos(fetch.get_json(f"{GH_API}/search/repositories?q={query}&sort=stars&per_page=30"),
+                                hardware)
+
+        for q in src.get("queries") or []:
+            got += search(q)
+        if extra_search:
+            terms = [spec["match"][0].strip() for spec in (hardware or {}).values() if spec.get("match")][:3]
+            seen = {row["key"] for row in got}
+            for term in terms:
+                for row in search(f"{term} in:name,description"):
+                    if row["key"] not in seen:
+                        got.append(row)
+                        seen.add(row["key"])
         return got
     raise ValueError(f"unknown recipe source kind {kind!r}")
 

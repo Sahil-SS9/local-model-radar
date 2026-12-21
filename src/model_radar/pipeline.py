@@ -431,9 +431,14 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
     src.family("github-people", [(p, lambda p=p: col.gh_person_activity(fetch, p, since)) for p in people])
     for site in watch["recipe_sites"]:
         src.family(f"recipes:{site['name']}", [(site["name"], lambda site=site: col.recipe_site(fetch, site))])
-    for rs in watch.get("recipe_sources") or []:  # Sahil 18/12: recipes from more places than Mia's AI Lab
+    recipe_hardware = {key: box for key, box in cfg["boxes"].items() if box.get("match")}
+    extra_search = True
+    for rs in watch.get("recipe_sources") or []:
         label = rs.get("name") or rs["kind"]
-        src.family(f"recipes:{label}", [(label, lambda rs=rs: rcp.fetch_source(fetch, rs, since))])
+        src.family(f"recipes:{label}", [(label, lambda rs=rs, extra=extra_search: rcp.fetch_source(
+            fetch, rs, since, recipe_hardware, extra_search=extra))])
+        if rs["kind"] == "github":
+            extra_search = False
     if not watch.get("x_enabled"):
         src.note("x", "off", "X is switched off in settings")
     elif x_rows is None:

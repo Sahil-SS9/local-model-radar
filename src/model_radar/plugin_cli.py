@@ -15,7 +15,7 @@ FIELDS = {"label": ("label",), "server": ("live", "url"), "key": ("live", "key_e
           "model": ("incumbent",), "budget": ("budget_gb",), "box": ("box",), "type": ("modality",)}
 
 
-HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_gb", "kind": "kind"}
+HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_gb", "kind": "kind", "match": "match"}
 
 
 def setup(parser):
@@ -164,8 +164,9 @@ def _show_hardware(s, conf):
     for bid, b in eff["radar"]["boxes"].items():
         users = ", ".join(m["id"] for m in eff["slots"] if m.get("box") == bid) or "no machine"
         flag = " [example]" if b.get("example") is True else (" [yours]" if bid in (s.get("boxes") or {}) else "")
+        terms = ", ".join(b.get("match") or [])
         print(f"  {bid:<12} {b.get('label') or bid:<40} {b.get('usable_gb'):g} / {b.get('weights_gb'):g}  "
-              f"{b['kind']}  used by: {users}{flag}")
+              f"{b['kind']}  used by: {users}{flag}" + (f"  matches: {terms}" if terms else ""))
     _example_note(s, conf)
 
 
@@ -183,6 +184,8 @@ def _hardware_change(pairs, current):
                 value = float(value)
             except ValueError:
                 raise st.SettingsError([{"where": key, "message": "must be a number of GB"}]) from None
+        elif key == "match":
+            value = [term.strip() for term in value.split(",")] if value.strip() else []
         size[HARDWARE_FIELDS[key]] = value
     return size
 

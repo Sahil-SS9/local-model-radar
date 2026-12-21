@@ -17,6 +17,7 @@ from model_radar.scores import PURPOSE_UNITS
 
 VERSION = 1
 HARDWARE_KINDS = ("nvidia", "apple", "cpu", "other")
+HARDWARE_MATCH_TERM = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .+-]{0,63}")
 SCOPES = ("speed-and-quality", "speed-only", "full-suite")
 MODALITIES = ("llm", "embedding", "stt", "tts", "image", "video")
 TOP_KEYS = {"version", "daily_time", "sources", "boxes", "machines", "testing"}
@@ -218,6 +219,11 @@ def validate(s, conf):
             add(f"boxes.{bid}", "weights_gb cannot be more than usable_gb")
         if isinstance(b, dict) and "kind" in b and b["kind"] not in HARDWARE_KINDS:
             add(f"boxes.{bid}.kind", f"must be one of {', '.join(HARDWARE_KINDS)}")
+        if isinstance(b, dict) and "match" in b:
+            terms = b["match"]
+            if (not isinstance(terms, list) or len(terms) > 8 or
+                    any(not isinstance(t, str) or not HARDWARE_MATCH_TERM.fullmatch(t.strip()) for t in terms)):
+                add(f"boxes.{bid}.match", "use up to 8 chip names or aliases (letters, digits, spaces, . + -)")
     known = {m["id"] for m in conf["slots"]}
     machines = s.get("machines") or {}
     for mid, m in machines.items():
