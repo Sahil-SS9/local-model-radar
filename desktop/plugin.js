@@ -507,8 +507,60 @@ function setMachine(id, path, value) {
   else node[path[path.length - 1]] = value
 }
 
+function hardwareEditors(c) {
+  const draft = prefs.draft.boxes
+  const factory = c.hardware_defaults || {}
+  const hardware = { ...factory, ...draft }
+  const kinds = Object.fromEntries((c.hardware_kinds || []).map(k => [k, k]))
+  const note = h('div')
+  let newId = ''
+  const addSize = () => {
+    if (!MACHINE_ID.test(newId) || Object.hasOwn(hardware, newId) || ['constructor', 'prototype'].includes(newId)) {
+      note.replaceChildren(fieldNote(['Use a new hardware size ID with lower-case letters, digits and dashes.']))
+      return
+    }
+    draft[newId] = { label: newId, usable_gb: 16, weights_gb: 12, kind: 'other' }
+    paintAll()
+    for (const node of mounts.keys()) {
+      const field = node.querySelector('[data-hardware-size="' + newId + '"] input')
+      if (field) field.focus()
+    }
+  }
+  return h('div', {},
+    h('h3', { text: 'Hardware sizes', style: { marginTop: 0 } }),
+    intro('Set available memory and leave room for the system. Save to keep changes. To remove a custom size in use, ' +
+          'choose another size for that machine first.'),
+    Object.entries(hardware).map(([id, b]) => {
+      const where = 'boxes.' + id
+      const set = (key, value) => { (draft[id] ||= { ...b })[key] = value }
+      const number = (key, label) => labelled(label, textInput(b[key], v => {
+        const amount = v.trim() ? Number(v) : null
+        set(key, Number.isFinite(amount) ? amount : null)
+      }, '', label), problemsAt(where + '.' + key))
+      const group = card(
+        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+          h('strong', { text: id, style: { overflowWrap: 'anywhere' } }),
+          Object.hasOwn(draft, id) ? button(Object.hasOwn(factory, id) ? 'Reset size' : 'Remove size', () => {
+            delete draft[id]
+            paintAll()
+          }) : null),
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '0 14px' } },
+          labelled('Hardware label', textInput(b.label, v => set('label', v), '', 'Hardware label'), problemsAt(where + '.label')),
+          number('usable_gb', 'Usable memory (GB)'), number('weights_gb', 'Room for model files (GB)'),
+          labelled('Hardware kind', selectBox(kinds, b.kind || (Object.hasOwn(factory, id) ? 'nvidia' : 'other'),
+            v => { set('kind', v); syncFooters() }, 'Hardware kind'), problemsAt(where + '.kind'))),
+        fieldNote(prefs.problems.filter(p => p.where === where || p.where === where + '.match').map(p => p.message)))
+      group.setAttribute('data-hardware-size', id)
+      return group
+    }),
+    card(labelled('New hardware size ID', textInput('', v => { newId = v.trim() }, 'studio-16', 'New hardware size ID')),
+      h('div', { style: { marginTop: '12px' } }, button('Add hardware size', addSize)), note))
+}
+
 function machinesPage() {
   const c = prefs.reply.choices
+  const draftBoxes = { ...c.hardware_defaults, ...prefs.draft.boxes }
+  const boxChoices = Object.fromEntries(Object.entries(draftBoxes).map(([id, b]) => [id, b.label || id]))
   const cards = c.machines.map(m => {
     const removed = machineValue(m.id, ['removed'], m.removed) === true
     const where = 'machines.' + m.id
@@ -520,6 +572,8 @@ function machinesPage() {
           labelled('Model it runs now', textInput(machineValue(m.id, ['incumbent'], m.incumbent),
                                                   v => setMachine(m.id, ['incumbent'], v), '', 'Model on ' + m.id),
                    problemsAt(where + '.incumbent')),
+          labelled('Hardware size', selectBox(boxChoices, machineValue(m.id, ['box'], m.box),
+            v => { setMachine(m.id, ['box'], v); syncFooters() }, 'Hardware size for ' + m.id), problemsAt(where + '.box')),
           labelled('Model server (ends in /v1/models)', textInput(machineValue(m.id, ['live', 'url'], m.server),
             v => setMachine(m.id, ['live', 'url'], v.trim()), 'http://host:8000/v1/models', 'Server of ' + m.id),
           problemsAt(where + '.live.url')),
@@ -535,7 +589,7 @@ function machinesPage() {
         button(removed ? 'Restore' : 'Remove', () => { setMachine(m.id, ['removed'], !removed); paintAll() })),
       body, fieldNote(problemsAt(where).filter(msg => !/server|key|name|model/i.test(msg))))
   })
-  const fresh = { id: '', label: '', box: Object.keys(c.boxes)[0] || '', modality: 'llm', purposes: 'overall:1',
+  const fresh = { id: '', label: '', box: Object.keys(boxChoices)[0] || '', modality: 'llm', purposes: 'overall:1',
                   incumbent: '', url: '', key: '' }
   const note = h('div')
   const addMachine = () => {
@@ -568,6 +622,7 @@ function machinesPage() {
           'only: it asks which models are being served). Keys stay in Hermes; give only the name of the ' +
           'environment variable that holds one.'),
     c.example_setup ? intro(c.example_setup.message) : null,
+    hardwareEditors(c),
     cards,
     pending.length ? card(h('div', { text: 'Added, not saved yet: ' + pending.join(', '),
                                      style: { fontSize: '13px', color: C.text } }),
@@ -577,7 +632,7 @@ function machinesPage() {
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0 14px' } },
         labelled('Short name (letters, digits, dashes)', textInput('', v => { fresh.id = v.trim() }, 'studio-1', 'New machine short name')),
         labelled('Display name', textInput('', v => { fresh.label = v }, 'Mac Studio', 'New machine display name')),
-        labelled('Hardware class', selectBox(c.boxes, fresh.box, v => { fresh.box = v }, 'New machine hardware class')),
+        labelled('Hardware class', selectBox(boxChoices, fresh.box, v => { fresh.box = v }, 'New machine hardware class')),
         labelled('Type', selectBox(Object.fromEntries(c.modalities.map(m => [m, m])), fresh.modality,
                                 v => { fresh.modality = v }, 'New machine type')),
         labelled('Purposes and weights', textInput(fresh.purposes, v => { fresh.purposes = v }, 'coding:0.6, overall:0.4',

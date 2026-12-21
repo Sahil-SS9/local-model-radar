@@ -113,6 +113,48 @@ class PluginApiTests(unittest.TestCase):
         self.assertEqual(refused["problems"][0]["where"], "daily_time")
         self.assertEqual(json.loads(self.settings_file().read_text())["daily_time"], "07:00")
 
+    def test_hardware_size_editor_add_edit_reset_and_cli_validation(self):
+        from model_radar import plugin_cli
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        route = '/api/plugins/model-radar/settings'
+        reply = self.client.get(route).json()
+        hardware = reply['choices'].get('hardware_sizes', {})
+        self.assertIn('spark', hardware)
+        self.assertEqual(hardware['spark']['kind'], 'nvidia')
+        self.assertIn('apple', reply['choices']['hardware_kinds'])
+        s = reply['settings']
+        with mock.patch('model_radar.schedule.sync', return_value={'ok': True, 'changed': False}):
+            s['boxes']['mac'] = dict(label='MacBook Pro 16 GB', kind='apple', usable_gb=16, weights_gb=12)
+            added = self.client.put(route, json=s).json()
+            self.assertTrue(added['ok'], added)
+            self.assertEqual(added['choices']['hardware_sizes']['mac']['weights_gb'], 12)
+            s['boxes']['mac']['label'] = 'My Mac'
+            edited = self.client.put(route, json=s).json()
+            self.assertEqual(edited['choices']['boxes']['mac'], 'My Mac')
+            saved = self.settings_file().read_bytes()
+            s['boxes']['mac']['weights_gb'] = 17
+            bad = self.client.put(route, json=s).json()
+            self.assertFalse(bad['ok'], bad)
+            problem, = bad['problems']
+            out = StringIO()
+            with redirect_stdout(out):
+                code = plugin_cli.run(['hardware', 'set', 'mac', 'weights=17'], Path(self.tmp.name))
+            self.assertEqual(code, 2, out.getvalue())
+            self.assertIn(f"{problem['where']}: {problem['message']}", out.getvalue())
+            self.assertEqual(self.settings_file().read_bytes(), saved)
+            del s['boxes']['mac']
+            s['boxes']['spark'] = dict(label='Overridden', kind='nvidia', usable_gb=128, weights_gb=80)
+            overridden = self.client.put(route, json=s).json()
+            self.assertTrue(overridden['ok'], overridden)
+            self.assertNotIn('mac', overridden['choices']['hardware_sizes'])
+            self.assertEqual(overridden['choices']['hardware_defaults']['spark'], hardware['spark'])
+            del s['boxes']['spark']
+            reset = self.client.put(route, json=s).json()
+            self.assertTrue(reset['ok'], reset)
+            self.assertEqual(reset['choices']['hardware_sizes'], hardware)
+
     def test_the_testing_switch_cannot_be_flipped_by_a_general_save(self):
         """Turning testing off while a test runs must ask first (Sahil 18/12 c), so it has its own door (P4)."""
         s = self.client.get("/api/plugins/model-radar/settings").json()["settings"]

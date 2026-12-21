@@ -390,8 +390,17 @@ def choices(conf, s):
                 "example": m.get("example") is True and not gone}
     machines = [row(m) for m in eff["slots"]] + [row(m, gone=True) for m in conf["slots"] if m["id"] in removed]
     community = conf["watch"].get("community") or {}
+
+    def editable(box):
+        return {k: box[k] for k in ("label", "usable_gb", "weights_gb", "kind", "match") if k in box}
+
+    boxes = eff["radar"]["boxes"]
     return {"machines": machines, "example_setup": example_setup(eff),
-            "boxes": {k: b.get("label") or k for k, b in eff["radar"]["boxes"].items()},
+            "boxes": {k: b.get("label") or k for k, b in boxes.items()},
+            "hardware_kinds": list(HARDWARE_KINDS),
+            "hardware_sizes": {key: editable(box) for key, box in boxes.items()},
+            "hardware_defaults": {key: editable({"kind": "nvidia", **box})
+                                  for key, box in conf["radar"]["boxes"].items()},
             "modalities": list(MODALITIES), "purposes": sorted(_purposes(conf)), "scopes": list(SCOPES),
             "discord_available": bool(community), "discord_label": community.get("name") or ""}
 
