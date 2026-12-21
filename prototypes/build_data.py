@@ -29,10 +29,10 @@ TYPE_OF_PURPOSE = {"image": "image", "image_edit": "image", "video_i2v": "video"
 
 
 def custom_boxes(conf):
-    """Active sizes for a personalised page; None keeps the original example presentation."""
+    """Active sizes for a personalised page; None (no size added or changed) keeps the original names."""
     slots, boxes = conf["slots"], conf["radar"]["boxes"]
     active = {s["box"]: boxes[s["box"]] for s in slots}
-    if slots and all(s.get("example") for s in slots) and all(b.get("example") for b in active.values()):
+    if slots and not any(b.get("custom") for b in active.values()):
         return None
     return active
 

@@ -1,11 +1,13 @@
 import contextlib
 import io
 import json
+import sys
 from datetime import datetime, timezone
 import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'prototypes'))
 from model_radar import plugin_cli, settings, surface, testing
 from model_radar.config import load_config
 from model_radar.sort import classify_model
@@ -51,6 +53,25 @@ class HardwareTests(unittest.TestCase):
         result = self.grade(('nvidia',), 'Example-4B-MLX', ['mlx'])
         self.assertEqual(result['disposition'], 'ignore')
         self.assertIn('MLX builds run on Apple silicon; none of your machines is one', result['reasons'])
+
+    def test_your_own_machines_on_untouched_sizes_keep_the_original_format_rules(self):
+        """Naming your machines is not new hardware: only adding or changing a size opts in to routing by kind."""
+        s = settings.defaults(self.conf)
+        s['machines'] = {m['id']: {'label': 'Mine ' + m['id']} for m in self.conf['slots']}
+        eff = settings.effective(self.conf, s)
+        for slot in eff['slots']:
+            slot.pop('example', None)
+        for box in eff['radar']['boxes'].values():
+            box.pop('example', None)
+        for item in (model(id='fixture/Voice-ONNX', pipeline_tag='text-to-speech', params=80_000_000, likes=700,
+                           tags=['onnx']), model(id='fixture/Example-4B-MLX', params=4_000_000_000, tags=['mlx'])):
+            with self.subTest(item=item['id']):
+                want = classify_model(item, self.conf['radar'], self.conf['slots'], self.conf['watch'])
+                got = classify_model(item, eff['radar'], eff['slots'], eff['watch'])
+                self.assertEqual({k: got[k] for k in ('disposition', 'slots', 'fit', 'reasons')},
+                                 {k: want[k] for k in ('disposition', 'slots', 'fit', 'reasons')})
+        import build_data
+        self.assertIsNone(build_data.custom_boxes(eff))
 
     def test_other_restricted_formats_are_routed_by_kind(self):
         for name, kinds in {'ONNX': ['cpu'], 'OpenVINO': ['cpu'], 'CoreML': ['apple'],

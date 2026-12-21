@@ -321,6 +321,10 @@ def effective(conf, s):
         key: dict({"kind": "nvidia" if key in shipped_boxes else "other"}, **box)
         for key, box in _boxes(conf, s).items()
     }
+    for key, box in (s.get("boxes") or {}).items():
+        if key not in shipped_boxes or any(box.get(k) != v for k, v in shipped_boxes[key].items() if k != "example") \
+                or box.get("match") or box.get("kind", "nvidia") != "nvidia":
+            eff["radar"]["boxes"][key]["custom"] = True  # an added or changed size: opts in to routing by hardware
     for key, box in eff["radar"]["boxes"].items():
         if key in shipped_boxes and _other_hardware(key, box, shipped_boxes[key]):
             box["repurposed"] = True  # recipes for the shipped card are no proof for it (recipes.recipe_hardware_boxes)

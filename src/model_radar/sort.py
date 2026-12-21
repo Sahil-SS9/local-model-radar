@@ -265,8 +265,8 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
     if fmt in FORMAT_HARDWARE:
         kind, hardware = FORMAT_HARDWARE[fmt]
         boxes = cfg["boxes"]
-        legacy = bool(slots) and all(s.get("example") and boxes[s["box"]].get("example")
-                                     and boxes[s["box"]].get("kind", "nvidia") == "nvidia" for s in slots)
+        legacy = bool(slots) and not any(boxes[s["box"]].get("custom")
+                                         or boxes[s["box"]].get("kind", "nvidia") != "nvidia" for s in slots)
         if legacy and (fmt == "MLX" or modality == "llm"):
             display = "MLX (Apple only)" if fmt == "MLX" else "ONNX/OpenVINO/CoreML"
             reasons.append(f"format our engines do not serve ({display})")
