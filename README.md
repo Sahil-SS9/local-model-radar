@@ -91,8 +91,9 @@ On CPU, Model Radar picks the smallest fitting build that keeps the quality floo
 
 To opt in to speed recipes for your own hardware, add precise match terms, for example
 `hermes model-radar hardware set my-gpu 'match=RTX 4090,4090'`. The first term also supplies a GitHub recipe search
-(up to three extra searches per run). Use a new size ID when replacing the physical hardware, so previously
-collected recipes are not associated with the replacement.
+(up to three extra searches per run). When replacing hardware, update its match terms. Radar stops using
+results saved for the old match terms as proof for that size. If you switch back, matching saved results
+become eligible again.
 
 ## The daily run
 

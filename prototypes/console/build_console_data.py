@@ -19,7 +19,7 @@ import build_data  # noqa: E402  (prototypes/build_data.py: families, slots, ban
 from model_radar import settings as radar_settings  # noqa: E402
 from model_radar.config import load_config  # noqa: E402
 from model_radar.net import web_url  # noqa: E402
-from model_radar.recipes import _engine, engine_of, quant_bits, quant_of  # noqa: E402
+from model_radar.recipes import _engine, engine_of, quant_bits, quant_of, recipe_hardware_boxes  # noqa: E402
 from model_radar.scores import family_key, is_partial, recipe_family, size_from_name  # noqa: E402
 from model_radar.types import TYPES, model_type  # noqa: E402
 
@@ -73,6 +73,7 @@ def main(state_dir, out_path):
     recipe_rows = [json.loads(r["data"]) for r in db.execute(
         "SELECT data FROM items WHERE kind IN ('recipe','recipe-repo') ORDER BY key")]
     db.close()
+    build_data._project_saved_fits(rows, disp, recipe_rows, cfg["boxes"])
 
     fam_label = {f["family"]: f["label"] for f in data["families"]}
     fam_status = {f["family"]: f["status"] for f in data["families"]}
@@ -140,10 +141,16 @@ def main(state_dir, out_path):
     for r in recipe_rows:
         fam = r.get("family") or recipe_family((r.get("title") or "").split("/")[-1])
         title = r.get("title") or ""
+        matched = recipe_hardware_boxes(r, boxes)
+        tags = r.get("boxes") or []
+        display = [b for b in tags if b in matched or
+                   (b not in cfg["boxes"] and b in ("other-hw", "more-sparks", "more-3090s"))]
+        if tags and not display:
+            display = ["other-hw"]
         recipes.append({
             "title": title.split("/")[-1] if r.get("source") == "recipe-site" else title, "url": r.get("url"),
-            "site": r.get("site") or "Mia's AI Lab", "source": r.get("source"), "boxes": r.get("boxes") or [],
-            "fits": bool(r.get("fits_us")) and (active is None or any(b in active for b in r.get("boxes") or [])),
+            "site": r.get("site") or "Mia's AI Lab", "source": r.get("source"), "boxes": display,
+            "fits": bool(r.get("fits_us")) and bool(matched),
             "family": fam, "model": r.get("model"),
             "familyLabel": (fam_label.get(fam) or str(repo_name.get(fam) or pretty(fam or "")).replace("-", " ")).split(" (")[0],
             "engine": _engine(r.get("engine")) if r.get("engine") else engine_of(title),

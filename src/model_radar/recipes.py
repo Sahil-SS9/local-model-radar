@@ -138,6 +138,40 @@ def _hardware_text(text):
     return re.sub(r"[\s_-]+", " ", text).strip()
 
 
+def _match_identity(spec):
+    # Exact, normalised configuration identity, not overlap of aliases: a shared
+    # alias is not proof that the two configurations describe the same hardware.
+    terms = sorted({_hardware_text(t) for t in spec.get("match") or ()} - {""})
+    return {"kind": spec.get("kind", "other"), "terms": terms} if terms else None
+
+
+def recipe_hardware_boxes(recipe, hardware):
+    """Current size IDs supported by a saved recipe, never inferred from its title or label."""
+    matched = recipe.get("hardware_match", {})
+    if not isinstance(matched, dict):
+        return []
+    out = []
+    for box in recipe.get("boxes") or []:
+        if box not in hardware:
+            continue
+        now = _match_identity(hardware[box])
+        # A fieldless record has the old shipped meaning, never a custom one.
+        saved = matched.get(box) if "hardware_match" in recipe else "shipped"
+        if saved == "shipped":
+            if now is None and box in OUR_BOXES:
+                out.append(box)
+        elif now is not None and now == saved:
+            out.append(box)
+    return out
+
+
+def _record_matches(recipe, custom, hardware):
+    if custom:
+        recipe["fits_us"] = True
+        recipe["hardware_match"] = {box: _match_identity(hardware[box]) if box in custom else "shipped"
+                                    for box in recipe["boxes"]}
+
+
 def _custom_boxes(text, hardware):
     if not hardware:
         return []
@@ -318,8 +352,7 @@ def rigbase(payload, hardware=None):
                              cond=conditions(r.get("engine"), r.get("how"), r.get("context"), r.get("quant")),
                              agg=aggregates(" ".join(str(r.get(k) or "") for k in ("how", "context", "engine"))),
                              author=urllib.parse.urlsplit(b.get("source") or "").netloc or None))
-            if custom:
-                out[-1]["fits_us"] = True
+            _record_matches(out[-1], custom, hardware)
     return out
 
 
@@ -428,8 +461,7 @@ def github_repos(payload, hardware=None):
                          engine=engine, tok_s=tok_s_of(r.get("description")), created_at=r.get("created_at"),
                          author=(r.get("owner") or {}).get("login"), stars=r.get("stargazers_count"),
                          note=(r.get("description") or "")[:200] or None))
-        if custom:
-            out[-1]["fits_us"] = True
+        _record_matches(out[-1], custom, hardware)
     return out
 
 

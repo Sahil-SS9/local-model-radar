@@ -8,12 +8,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from model_radar import settings as radar_settings  # noqa: E402
+from model_radar import engines, settings as radar_settings  # noqa: E402
 from model_radar.config import load_config  # noqa: E402
 from model_radar.engines import below_floor  # noqa: E402
 from model_radar.media import media_name  # noqa: E402
-from model_radar.scores import PURPOSE_UNITS, Scoreboard, family_key, item_family, retention  # noqa: E402
-from model_radar.sort import size_from_name  # noqa: E402
+from model_radar.recipes import OUR_BOXES, recipe_hardware_boxes  # noqa: E402
+from model_radar.scores import PURPOSE_UNITS, Scoreboard, family_key, item_family, recipe_family, retention  # noqa: E402
+from model_radar.sort import proven_fits, size_from_name  # noqa: E402
 from model_radar.types import model_type  # noqa: E402
 
 PURPOSES = ["overall", "coding", "agentic", "reasoning", "instruction", "vision", "long_context", "video"]
@@ -25,7 +26,6 @@ LABELS = {"overall": "Overall", "coding": "Coding", "agentic": "Agent work", "re
           "embeddings": "Embeddings"}
 TYPE_OF_PURPOSE = {"image": "image", "image_edit": "image", "video_i2v": "video", "video_t2v": "video",
                    "tts": "tts", "stt": "stt", "embeddings": "embeddings"}
-OUR_BOXES = ("spark", "spark_pair", "rig_single", "rig_dual")
 
 
 def custom_boxes(conf):
@@ -63,7 +63,7 @@ def _other_tests(board, names, focus, keep=2, top=20):
     return out
 
 
-def _speeds(recipes, boxes=OUR_BOXES):
+def _speeds(recipes, boxes):
     """Per family and box: the fastest one-request speed measured at a quant that keeps quality, and the best
     many-at-once throughput. Claims from free text never count."""
     out = defaultdict(dict)
@@ -72,9 +72,7 @@ def _speeds(recipes, boxes=OUR_BOXES):
         if not fam or not r.get("measured") or not isinstance(tok, (int, float)):
             continue
         low = below_floor(r.get("quant"), fam)
-        for box in r.get("boxes") or []:
-            if box not in boxes:
-                continue
+        for box in recipe_hardware_boxes(r, boxes):
             cur = out[fam].setdefault(box, {"one": None, "many": None, "results": 0})
             cur["results"] += 1
             if not low and r.get("single_stream") is not False and r.get("prompt") != "code":
@@ -86,6 +84,37 @@ def _speeds(recipes, boxes=OUR_BOXES):
                     cur["many"] = {"tok_s": a["tok_s"], "streams": a["streams"], "quant": r.get("quant"),
                                    "engine": r.get("engine"), "url": r.get("url"), "site": r.get("site")}
     return out
+
+
+def _project_saved_fits(items, decisions, recipes, boxes):
+    """Hide stale recipe badges/text when rendering old judgements; do not regrade or write them."""
+    valid, rejected = defaultdict(dict), defaultdict(dict)
+    for r in recipes:
+        fam = r.get("family") or recipe_family((r.get("title") or "").split("/")[-1])
+        current = recipe_hardware_boxes(r, boxes)
+        for b in r.get("boxes") or []:
+            if b in current:
+                valid[fam][b] = []
+            elif b in boxes:
+                rejected[fam][b] = []
+    if not rejected:
+        return
+    for item in items:
+        key = item["key"]
+        result = decisions.get(key) or {}
+        flags = result.get("flags") or []
+        if "proven-fit" not in flags:
+            continue
+        stale = proven_fits(item, rejected).keys() - proven_fits(item, valid).keys()
+        fit = result.get("fit") or {}
+        bad = {b for b in stale if "recipe" in fit.get(b, "")}
+        if not bad:
+            continue
+        fit = {b: text for b, text in fit.items() if b not in bad}
+        flags = [f for f in flags if not (f.startswith(("low-bit-fit:", "offload-fit:")) and f.split(":", 1)[1] in bad)]
+        if not any("recipe" in text for text in fit.values()):
+            flags = [f for f in flags if f != "proven-fit"]
+        decisions[key] = dict(result, fit=fit, flags=flags)
 
 
 def in_window(item, first_seen, since):
@@ -160,7 +189,26 @@ def main(state_dir, out_path):
     board = Scoreboard(recs, 2, 10.0, focus=[f for f in focus if f],
                        margins=conf["radar"].get("benchmarks", {}).get("margins"))
     active = custom_boxes(conf)
-    speeds = _speeds(recipes, OUR_BOXES if active is None else active)
+    boxes = conf["radar"]["boxes"]
+    speeds = _speeds(recipes, {b: boxes[b] for b in OUR_BOXES if b in boxes} if active is None else active)
+    _project_saved_fits(items.values(), disp, recipes, boxes)
+
+    # The saved run may predate a hardware change. Reuse its GitHub results, but
+    # project the recipe-backed engine numbers from today's hardware settings.
+    recent_recipes = run["recipes"]
+    engine_catalogue = run.get("engine_catalogue", [])
+    untracked = run.get("engines_untracked", [])
+    engine_comparisons = None
+    if (active is not None or any(b.get("match") for b in boxes.values()) or
+            any("hardware_match" in r for r in recipes)):
+        attributed = {r["key"]: dict(r, boxes=recipe_hardware_boxes(r, boxes)) for r in recipes}
+        recent_recipes = [dict(r, boxes=attributed[r["key"]]["boxes"]) for r in recent_recipes
+                          if r["key"] in attributed and attributed[r["key"]]["boxes"]]
+        catalogue = conf.get("engines") or []
+        ev = engines.evidence(attributed.values(), catalogue)
+        engine_catalogue = [dict(e, evidence=ev["engines"].get(e["name"])) for e in engine_catalogue]
+        untracked = ev["untracked"]
+        engine_comparisons = engines.weigh_up(attributed.values(), catalogue, conf["slots"])
 
     fams = {}
     timeline = defaultdict(Counter)
@@ -209,6 +257,15 @@ def main(state_dir, out_path):
             f["status"] = "current"
             f["slots"].add(s["id"])
         best = row.get("best_known")
+        low_bit = row.get("low_bit_options") or []
+        if engine_comparisons is not None and low_bit:
+            # A historic low-bit option carries a recipe URL and sometimes a speed.
+            # Do not display it under a replacement size without the backing row.
+            proofs = [r for r in attributed.values() if s["box"] in r["boxes"]]
+            low_bit = [o for o in low_bit if any(r.get("family") == o["family"] and r.get("url") == o.get("url")
+                       for r in proofs) and (o.get("tok_s") is None or any(
+                           r.get("family") == o["family"] and r.get("measured") and r.get("tok_s") == o["tok_s"]
+                           for r in proofs))]
         weights = s.get("purposes") or {}
         slots.append({"id": s["id"], "label": s["label"], "serves": s.get("serves"), "incumbent": s.get("incumbent"),
                       "engine": s.get("engine"), "modality": s.get("modality"), "budget_gb": s.get("budget_gb"),
@@ -218,7 +275,9 @@ def main(state_dir, out_path):
                       "current_rank": row.get("current_rank"), "rank_of": row.get("rank_of"),
                       "best": best, "best_score": row.get("best_score"), "best_coverage": row.get("best_coverage"),
                       "best_parts": board.slot_detail(best, weights)["purposes"] if best and weights else {},
-                      "delta": row.get("delta"), "engines": row.get("engines"), "low_bit_options": row.get("low_bit_options") or [],
+                      "delta": row.get("delta"),
+                      "engines": row.get("engines") if engine_comparisons is None else engine_comparisons.get(s["id"]),
+                      "low_bit_options": low_bit,
                       "purpose_rows": row.get("purpose_rows"), "served_context": row.get("served_context"),
                       "measured": row.get("measured"), "live": live.get(s["id"]), "note": s.get("note"),
                       "purposes": weights, "box": s["box"], "example": s.get("example") is True})
@@ -298,12 +357,12 @@ def main(state_dir, out_path):
         "bands": bands,
         "timeline": [{"day": d, **dict(c)} for d, c in sorted(timeline.items())],
         "tests": watchlist["test"], "watch": watchlist["watch"], "dropped": dropped, "engines": run["engines"],
-        "recipes": run["recipes"][:25],
+        "recipes": recent_recipes[:25],
         "promoted": run.get("promoted") or [], "live": run.get("live") or [],
         "health": run["health"], "profiles": run.get("profiles", {}),
         "credit": run.get("credit", ""), "anchors": {p: list(k) for p, k in board.anchor.items()},
         "other_tests": _other_tests(board, names, set(focus)),
-        "engine_catalogue": run.get("engine_catalogue", []), "engines_untracked": run.get("engines_untracked", []),
+        "engine_catalogue": engine_catalogue, "engines_untracked": untracked,
         "types": run.get("types", {}),
     }
     db.close()

@@ -372,7 +372,7 @@ def _proven(ledger, boxes):
     out = {}
     for item in ledger.items_of_kinds(("recipe", "recipe-repo")):
         fam = item.get("family") or recipe_family((item.get("title") or "").split("/")[-1])
-        good = [b for b in item.get("boxes") or [] if b in boxes]
+        good = rcp.recipe_hardware_boxes(item, boxes)
         if not fam or not good:
             continue
         text = " ".join(str(item.get(k) or "") for k in ("title", "quant", "note", "engine"))
@@ -543,9 +543,12 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
             sections["engines"].append(dict(key=item["key"], title=item["title"], url=item.get("url"),
                                             slots=item.get("slots"), flags=["pre-release"] if item.get("prerelease") else []))
         elif kind in ("recipe", "recipe-repo"):
-            if item.get("fits_us"):
+            tags = item.get("boxes") or []
+            matched = rcp.recipe_hardware_boxes(item, cfg["boxes"])
+            if item.get("fits_us") and matched:
                 sections["recipes"].append(dict(
-                    key=item["key"], title=item["title"], url=item.get("url"), boxes=item.get("boxes"),
+                    key=item["key"], title=item["title"], url=item.get("url"),
+                    boxes=[b for b in tags if b in matched or b not in cfg["boxes"]],
                     note=item.get("note") or item.get("site"), site=item.get("site"), source=item.get("source"),
                     engine=item.get("engine"), family=item.get("family"), model=item.get("model"),
                     tok_s=item.get("tok_s"), quant=item.get("quant"), spec=item.get("spec"),
@@ -595,7 +598,7 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
     if not independent:
         bench_health.append({"source": "benchmarks", "status": "failed", "count": 0,
                              "detail": "no benchmark data: sorted without the benchmark filter this run"})
-    proven = _proven(ledger, set(cfg["boxes"]))
+    proven = _proven(ledger, cfg["boxes"])
     for entry in pending:
         variants, bp = (entry[2], entry[3]) if len(entry) > 2 else (None, None)
         entry[1] = classify_model(entry[0], cfg, slots, watch, variants=variants, base_params=bp, proven=proven,
@@ -852,7 +855,8 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
 
     # Engines: what each machine runs, the alternatives, and measured speeds from every recipe seen so far.
     catalogue = conf.get("engines") or []
-    all_recipes = ledger.items_of_kinds(["recipe", "recipe-repo"])
+    all_recipes = [dict(r, boxes=rcp.recipe_hardware_boxes(r, cfg["boxes"]))
+                   for r in ledger.items_of_kinds(["recipe", "recipe-repo"])]
     engine_status = eng.status(fetch, catalogue, since) if catalogue else {}
     use = eng.in_use(catalogue, slots)
     evidence = eng.evidence(all_recipes, catalogue)
