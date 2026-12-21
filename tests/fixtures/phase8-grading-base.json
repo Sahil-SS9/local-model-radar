@@ -1,0 +1,93 @@
+{
+  "gguf": {
+    "disposition": "test",
+    "slots": [
+      "swarm",
+      "deep",
+      "rig-main",
+      "rig-aux",
+      "decision"
+    ],
+    "reasons": [
+      "strong traction (700 likes, 0 downloads): worth testing with no benchmark yet"
+    ],
+    "flags": [
+      "traction"
+    ],
+    "fit": {
+      "spark": "Q6_K (3.5 GB)",
+      "rig_single": "Q6_K (3.5 GB)",
+      "decision": "Q6_K (3.5 GB)"
+    },
+    "modality": "llm",
+    "why": "strong traction (700 likes, 0 downloads): worth testing with no benchmark yet"
+  },
+  "exl3": {
+    "disposition": "test",
+    "slots": [
+      "swarm",
+      "deep",
+      "rig-main",
+      "rig-aux",
+      "decision"
+    ],
+    "reasons": [
+      "strong traction (700 likes, 0 downloads): worth testing with no benchmark yet"
+    ],
+    "flags": [
+      "traction"
+    ],
+    "fit": {
+      "spark": "~6-bit est (6.0 GB)",
+      "rig_single": "~6-bit est (6.0 GB)",
+      "decision": "~6-bit est (6.0 GB)"
+    },
+    "modality": "llm",
+    "why": "strong traction (700 likes, 0 downloads): worth testing with no benchmark yet"
+  },
+  "mlx": {
+    "disposition": "ignore",
+    "slots": [],
+    "reasons": [
+      "format our engines do not serve (MLX (Apple only))"
+    ],
+    "flags": [],
+    "fit": {},
+    "modality": "llm"
+  },
+  "onnx": {
+    "disposition": "ignore",
+    "slots": [],
+    "reasons": [
+      "format our engines do not serve (ONNX/OpenVINO/CoreML)"
+    ],
+    "flags": [],
+    "fit": {},
+    "modality": "llm"
+  },
+  "too_big": {
+    "disposition": "ignore",
+    "slots": [],
+    "reasons": [
+      "does not fit any of our boxes"
+    ],
+    "flags": [],
+    "fit": {},
+    "modality": "llm"
+  },
+  "pair_only": {
+    "disposition": "watch",
+    "slots": [
+      "pair"
+    ],
+    "reasons": [
+      "fits only across both Sparks (pair link not yet proven)"
+    ],
+    "flags": [],
+    "fit": {
+      "spark_pair": "~3-bit est (168.8 GB)"
+    },
+    "modality": "llm",
+    "why": "fits only across both Sparks (pair link not yet proven)"
+  }
+}

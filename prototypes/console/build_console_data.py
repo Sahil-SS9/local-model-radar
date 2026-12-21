@@ -128,6 +128,14 @@ def main(state_dir, out_path):
     for g in groups.values():
         g["type"] = g.pop("types").most_common(1)[0][0]
 
+    active = build_data.custom_boxes(conf)
+    boxes = cfg["boxes"] if active is None else active
+    box_labels = BOX_LABEL if active is None else {key: box["label"] for key, box in boxes.items()}
+    if active is not None:
+        data["customHardware"] = True
+        data["fitLabels"] = {s["id"]: f"{boxes[s['box']]['label']} ({s['label']})" for s in conf["slots"]
+                             if s.get("budget_gb") is not None}
+
     recipes = []
     for r in recipe_rows:
         fam = r.get("family") or recipe_family((r.get("title") or "").split("/")[-1])
@@ -135,7 +143,8 @@ def main(state_dir, out_path):
         recipes.append({
             "title": title.split("/")[-1] if r.get("source") == "recipe-site" else title, "url": r.get("url"),
             "site": r.get("site") or "Mia's AI Lab", "source": r.get("source"), "boxes": r.get("boxes") or [],
-            "fits": bool(r.get("fits_us")), "family": fam, "model": r.get("model"),
+            "fits": bool(r.get("fits_us")) and (active is None or any(b in active for b in r.get("boxes") or [])),
+            "family": fam, "model": r.get("model"),
             "familyLabel": (fam_label.get(fam) or str(repo_name.get(fam) or pretty(fam or "")).replace("-", " ")).split(" (")[0],
             "engine": _engine(r.get("engine")) if r.get("engine") else engine_of(title),
             "quant": r.get("quant") or quant_of(title), "bits": quant_bits(r.get("quant") or quant_of(title)),
@@ -165,11 +174,11 @@ def main(state_dir, out_path):
             "min_sources": bench.get("min_sources", 2), "dispute_points": bench.get("dispute_points", 10),
             "one_source_gap": bench.get("one_source_gap"), "margin": bench.get("margin", 3),
             "quality_floor": cfg.get("quant_quality_floor", 0.97), "traction": cfg.get("traction", {}),
-            "boxes": {k: {"label": BOX_LABEL.get(k, k), "gb": b.get("weights_gb"), "usable_gb": b.get("usable_gb")}
-                      for k, b in cfg.get("boxes", {}).items()},
+            "boxes": {k: {"label": box_labels.get(k, k), "gb": b.get("weights_gb"), "usable_gb": b.get("usable_gb")}
+                      for k, b in boxes.items()},
             "testing": cfg["testing"]["enabled"], "downloads": cfg["downloads"]["enabled"],
         },
-        "boxLabels": BOX_LABEL, "typeLabels": TYPES, "snapshot": gen.astimezone(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
+        "boxLabels": box_labels, "typeLabels": TYPES, "snapshot": gen.astimezone(timezone.utc).strftime("%d %b %Y, %H:%M UTC"),
         "window": f"{run['since'][:10]} to {gen.strftime('%Y-%m-%d')}", "people": run.get("people") or [],
         "x": run.get("x") or [], "forwards": run.get("forwards") or [],
         "examples": radar_settings.example_setup(conf),  # shipped example machines still in use (None: all yours)

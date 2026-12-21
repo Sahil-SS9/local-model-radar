@@ -44,7 +44,9 @@
   const SRC = { "artificial-analysis": "Artificial Analysis", benchlm: "BenchLM", "llm-stats": "llm-stats" };
   const PL = { overall: "Overall", coding: "Coding", agentic: "Agent work", reasoning: "Reasoning", instruction: "Instructions", vision: "Images", long_context: "Long docs", video: "Video", stt: "Speech-to-text" };
   const REL = { quant: "Quant", finetune: "Finetune", merge: "Merge", adapter: "Adapter", original: "Original", part: "Part of a model" };
-  const BOX = { spark: "Spark", spark_pair: "2 Sparks", rig_single: "3090", rig_dual: "2×3090", decision: "Decision" };
+  const bandColour = (i) => ["--st-current", "--st-test", "--st-watch"][i % 3];
+  const BOX = D.customHardware ? { ...D.boxLabels, ...D.fitLabels } :
+    { spark: "Spark", spark_pair: "2 Sparks", rig_single: "3090", rig_dual: "2×3090", decision: "Decision" };
   const SLOTNAME = Object.fromEntries(D.slots.map((s) => [s.id, s.label]));
   const fam = Object.fromEntries(D.families.map((f) => [f.family, f]));
   const groupOf = Object.fromEntries(D.groups.map((g) => [g.key, g]));
@@ -196,7 +198,10 @@
   }
   function syncMarks(id) { $$(`[data-mark="${CSS.escape(id)}"]`).forEach((b) => b.setAttribute("aria-pressed", S.marks[id] === b.dataset.val ? "true" : "false")); }
   function colourOf(f) {
-    if (S.colourBy === "box") { const b = f.params_b; const k = f.proven ? 1 : b <= D.bands[0].max_b ? 0 : b <= D.bands[1].max_b ? 1 : b <= D.bands[2].max_b ? 2 : 3; return [css("--st-current"), css("--st-test"), css("--st-watch"), css("--st-alert")][k]; }
+    if (S.colourBy === "box") {
+      const band = D.bands.findIndex((b) => f.params_b <= b.max_b);
+      return css(band < 0 && !f.proven ? "--st-alert" : bandColour(f.proven ? 1 : band));
+    }
     return css("--st-" + stKey(f.status === "current" ? "current" : f.status)) || css("--muted");
   }
   const srcColour = (s) => ({ "artificial-analysis": css("--src-aa"), benchlm: css("--src-blm"), "llm-stats": css("--src-lls") }[s] || css("--muted"));
@@ -258,7 +263,7 @@
       `<div class="note">The sweep lights each contact as it passes, then it fades, like a real scope. Hover a contact for the reason; click to open it.</div>
        <div class="note"><b class="t2">${fmt(V.filter((v) => v.relation === "quant").length)}</b> quants · <b class="t2">${fmt(V.filter((v) => v.relation === "finetune").length)}</b> finetunes · <b class="t2">${fmt(V.filter((v) => v.relation === "original").length)}</b> new models · <b class="t2">${fmt(V.filter((v) => ["adapter", "part", "merge"].includes(v.relation)).length)}</b> other</div>`;
     const days = D.timeline.map((d) => d.day);
-    const scope = Scope($("#scope"), { items: V, days, esc, say, partial: !!D.timeline[D.timeline.length - 1].partial, cls: (k) => "st-" + stKey(k), label: (k) => STATUS[k], open: (id) => peekVariant(id) });
+    const scope = Scope($("#scope"), { items: V, days, esc, say, partial: !!D.timeline.at(-1)?.partial, cls: (k) => "st-" + stKey(k), label: (k) => STATUS[k], open: (id) => peekVariant(id) });
     scope.setTheme(themeObj());
     // needs your eyes
     const eyes = h(`<section class="panel eyes-panel"><div class="hd"><h2>Needs your eyes</h2><span class="cap">Worth testing first, then the strongest on watch${typed ? ` · ${esc(label)}` : ""}</span><div class="r"><a class="btn sm ghost" href="#/watchlist" title="Open the watchlist">All ${tests.length + watch.length} →</a></div></div><div class="bd scroll"><div class="list"></div></div></section>`);
@@ -290,7 +295,7 @@
       const tests = (D.other_tests || {})[S.purpose] || [];
       if (measure !== "lined" && !tests[+measure]) measure = "lined";
       const sc = Charts.scatter($("#scatter"), pool, { purpose: S.purpose, bands: D.bands, settled, colourOf, labelOf: (f) => short(clean(f.label), 26),
-        bandFill: (i) => `color-mix(in srgb, ${[css("--st-current"), css("--st-test"), css("--st-watch"), css("--st-alert")][i]} 9%, transparent)`,
+        bandFill: (i) => `color-mix(in srgb, ${css(i === D.bands.length ? "--st-alert" : bandColour(i))} 9%, transparent)`,
         onHover: (f, e) => { $$("#bars .row").forEach((r) => r.classList.toggle("hl", !!f && r.dataset.f === f.family)); chartTip(f ? famTip(f) : null, e); },
         onClick: (f) => peekFamily(f.family) });
       $("#scCount").textContent = `${sc.count} of ${D.families.length} on this scale`;
@@ -320,7 +325,7 @@
       }
       const present = [...new Set(pool.filter((f) => f.scores[S.purpose] && f.params_b).map((f) => f.status))];
       $("#scLegend").innerHTML = (S.colourBy === "status" ? present.map((s) => `<span><i class="sw" style="background:var(--st-${stKey(s)})"></i>${STATUS[s]}</span>`).join("")
-        : D.bands.map((b, i) => `<span><i class="sw" style="background:${[css("--st-current"), css("--st-test"), css("--st-watch")][i]}"></i>${b.label}</span>`).join("") + `<span><i class="sw" style="background:${css("--st-alert")}"></i>Too big</span>`) +
+        : D.bands.map((b, i) => `<span><i class="sw" style="background:${css(bandColour(i))}"></i>${esc(b.label)}</span>`).join("") + `<span><i class="sw" style="background:${css("--st-alert")}"></i>Too big</span>`) +
         `<span><i class="sw dash"></i>one source only</span><span>★ too big by size maths, but a published recipe runs it on one Spark</span>`;
     };
     requestAnimationFrame(() => { draw(); ["#purposeSeg", "#colourSeg"].forEach((s) => segMark($(s))); });
@@ -339,14 +344,18 @@
       <span class="cap muted" style="font-size:12px">Darker = stronger · dashed = one source · * size from the name only · tok/s = fastest comparable one-request speed measured on that box. Click a column to sort.</span><span class="count-pill" id="tcount" style="margin-left:auto"></span></div>
       <section class="panel"><div class="tablewrap"><table class="grid"><thead></thead><tbody></tbody></table></div></section></div>`);
     root.append(page);
-    const cols = [["name", "Model"], ["status", "Status"], ["size", "Size"], ["ctx", "Context"], ["sp_spark", "tok/s 1 Spark"], ["sp_3090", "tok/s 1× 3090"], ...D.purposes.map((p) => [p, PL[p]])];
+    const speeds = D.customHardware ? Object.entries(D.boxLabels).map(([b, label]) => [b, `tok/s ${label}`, `speed:${b}`]) :
+      [["spark", "tok/s 1 Spark", "sp_spark"], ["rig_single", "tok/s 1× 3090", "sp_3090"]];
+    const speedOf = Object.fromEntries(speeds.map(([b, , key]) => [key, b]));
+    const cols = [["name", "Model"], ["status", "Status"], ["size", "Size"], ["ctx", "Context"],
+      ...speeds.map(([, label, key]) => [key, label]), ...D.purposes.map((p) => [p, PL[p]])];
     const spd = (f, b) => (f.speeds && f.speeds[b] && f.speeds[b].one ? f.speeds[b].one.tok_s : null);
     const filt = { fits: (f) => f.fits, all: () => true, current: (f) => f.status === "current", new: (f) => !["reference", "current"].includes(f.status) };
     const draw = () => {
-      const [k, dir] = S.sort; const val = (f) => (k === "name" ? clean(f.label).toLowerCase() : k === "size" ? f.params_b || 0 : k === "status" ? f.status : k === "ctx" ? f.max_context || 0 : k === "sp_spark" ? spd(f, "spark") || 0 : k === "sp_3090" ? spd(f, "rig_single") || 0 : f.scores[k] ? f.scores[k].v : -1);
+      const [k, dir] = S.sort; const val = (f) => (k === "name" ? clean(f.label).toLowerCase() : k === "size" ? f.params_b || 0 : k === "status" ? f.status : k === "ctx" ? f.max_context || 0 : speedOf[k] ? spd(f, speedOf[k]) || 0 : f.scores[k] ? f.scores[k].v : -1);
       const rows = D.families.filter(filt[S.tableFilter]).sort((a, b) => (val(a) > val(b) ? dir : val(a) < val(b) ? -dir : 0));
-      $("thead", page).innerHTML = `<tr>${cols.map(([c, l]) => `<th data-c="${c}" class="${["name", "status"].includes(c) ? "" : "num"}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${l}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>`;
-      $("tbody", page).innerHTML = rows.map((f) => `<tr data-f="${f.family}"><td><b style="font-weight:600">${esc(clean(f.label))}</b></td><td>${pill(f.status)}</td><td class="num mono" title="${f.params_from === "name" ? "size from its name only" : "size from its files"}">${f.params_b ? f.params_b + "B" : "-"}${f.params_from === "name" ? "*" : ""}</td><td class="num mono">${fmtCtx(f.max_context) || "-"}</td><td class="num mono">${spd(f, "spark") ? spd(f, "spark").toFixed(0) : "-"}</td><td class="num mono">${spd(f, "rig_single") ? spd(f, "rig_single").toFixed(0) : "-"}</td>${D.purposes.map((p) => { const s = f.scores[p]; return `<td class="num">${s ? `<span class="cell ${s.n < 2 ? "one" : ""}" style="background:${heatBg(s.v)}">${s.v.toFixed(1)}</span>` : '<span class="cell none">-</span>'}</td>`; }).join("")}</tr>`).join("");
+      $("thead", page).innerHTML = `<tr>${cols.map(([c, l]) => `<th data-c="${c}" class="${["name", "status"].includes(c) ? "" : "num"}" ${c === k ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${esc(l)}${c === k ? (dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>`;
+      $("tbody", page).innerHTML = rows.map((f) => `<tr data-f="${f.family}"><td><b style="font-weight:600">${esc(clean(f.label))}</b></td><td>${pill(f.status)}</td><td class="num mono" title="${f.params_from === "name" ? "size from its name only" : "size from its files"}">${f.params_b ? f.params_b + "B" : "-"}${f.params_from === "name" ? "*" : ""}</td><td class="num mono">${fmtCtx(f.max_context) || "-"}</td>${speeds.map(([box]) => `<td class="num mono">${spd(f, box) ? spd(f, box).toFixed(0) : "-"}</td>`).join("")}${D.purposes.map((p) => { const s = f.scores[p]; return `<td class="num">${s ? `<span class="cell ${s.n < 2 ? "one" : ""}" style="background:${heatBg(s.v)}">${s.v.toFixed(1)}</span>` : '<span class="cell none">-</span>'}</td>`; }).join("")}</tr>`).join("");
       $("#tcount").textContent = `${rows.length} of ${D.families.length} models`;
       $$("thead th", page).forEach((th) => th.addEventListener("click", () => { S.sort = [th.dataset.c, S.sort[0] === th.dataset.c ? -S.sort[1] : -1]; draw(); }));
       $$("tbody tr", page).forEach((tr) => tr.addEventListener("click", () => peekFamily(tr.dataset.f)));
@@ -446,9 +455,13 @@
       <span class="why"><b class="st-${stKey(v.verdict)}" style="font-weight:600">${STATUS[v.verdict]}.</b> ${esc(say((v.why || (v.reasons || []).slice(-1)[0])))}</span>
       <span style="display:flex;gap:4px;justify-content:flex-end"><a class="iconbtn" href="${esc(webUrl(v.url))}" target="_blank" rel="noopener" title="Open on Hugging Face">${ICON.out}</a></span></div>`;
   }
-  const BOXN = { spark: "One Spark", spark_pair: "Both Sparks", rig_single: "One 3090", rig_dual: "Both 3090s", "more-sparks": "Three or more Sparks", "other-hw": "Other hardware", none: "Hardware not stated" };
-  const BOXS = { spark: "1 Spark", spark_pair: "2 Sparks", rig_single: "1× 3090", rig_dual: "2× 3090", "more-sparks": "3+ Sparks", "other-hw": "Other", none: "Not stated" };
-  const firstBox = (r) => (r.boxes.length ? r.boxes[0] : "none");
+  const otherBoxes = { "other-hw": "Other hardware", none: "Hardware not stated" };
+  const BOXN = D.customHardware ? { ...otherBoxes, ...D.boxLabels } :
+    { ...otherBoxes, spark: "One Spark", spark_pair: "Both Sparks", rig_single: "One 3090", rig_dual: "Both 3090s", "more-sparks": "Three or more Sparks" };
+  const BOXS = D.customHardware ? BOXN :
+    { spark: "1 Spark", spark_pair: "2 Sparks", rig_single: "1× 3090", rig_dual: "2× 3090", "more-sparks": "3+ Sparks", "other-hw": "Other", none: "Not stated" };
+  const firstBox = (r) => D.customHardware ? (r.boxes.find((b) => Object.hasOwn(D.boxLabels, b)) ||
+    (r.boxes.length ? "other-hw" : "none")) : (r.boxes[0] || "none");
   const ago = (iso) => { if (!iso) return ""; const d = (Date.parse(D.generated_at) - Date.parse(iso)) / 864e5;
     const n = (v, unit) => `${v} ${unit}${v === 1 ? "" : "s"} ago`;
     return d < 1 ? "today" : d < 2 ? "yesterday" : d < 30 ? n(Math.round(d), "day") : d < 365 ? n(Math.max(1, Math.round(d / 30)), "month") : n(Math.max(1, Math.round(d / 365)), "year"); };
@@ -480,13 +493,15 @@
         && (!S.vf.reng || (S.vf.reng === "__other" ? !topEngines.has(r.engine || "Not stated") : (r.engine || "Not stated") === S.vf.reng))
         && (!S.vf.rst || r.status === S.vf.rst || (S.vf.rst === "other" && !["running", "watch"].includes(r.status))) && (!F.measured || r.tok_s != null));
       const max = Math.max(1, ...rows.filter((r) => r.measured).map((r) => r.tok_s || 0));
-      const order = ["spark", "spark_pair", "rig_single", "rig_dual", "more-sparks", "other-hw", "none"];
+      const order = D.customHardware ? [...new Set([...Object.keys(D.boxLabels), "other-hw", "none"])] :
+        ["spark", "spark_pair", "rig_single", "rig_dual", "more-sparks", "other-hw", "none"];
       $("#rlist").innerHTML = order.map((k) => {
         const items = rows.filter((r) => firstBox(r) === k).sort((a, b) => (b.measured && b.tok_s != null) - (a.measured && a.tok_s != null) || (b.tok_s || 0) - (a.tok_s || 0) || String(a.title).localeCompare(String(b.title)));
         if (!items.length) return "";
-        const open = S.open["r:" + k] ?? ["spark", "spark_pair", "rig_single", "rig_dual"].includes(k);
+        const open = S.open["r:" + k] ?? (D.customHardware ? Object.hasOwn(D.boxLabels, k) :
+          ["spark", "spark_pair", "rig_single", "rig_dual"].includes(k));
         const lim = S.more["r:" + k] ? items.length : 25;
-        return `<details class="sect" data-k="r:${k}" ${open ? "open" : ""} style="--c:${["spark", "rig_single"].includes(k) ? "var(--st-test)" : ["spark_pair", "rig_dual"].includes(k) ? "var(--st-current)" : "var(--line-2)"}"><summary><span class="chev"></span><span class="bar"></span><h4>${BOXN[k]}<small>${items.filter((r) => r.tok_s != null).length} with a measured speed</small></h4><span></span><span class="count-pill">${items.length}</span></summary>
+        return `<details class="sect" data-k="r:${k}" ${open ? "open" : ""} style="--c:${["spark", "rig_single"].includes(k) ? "var(--st-test)" : ["spark_pair", "rig_dual"].includes(k) ? "var(--st-current)" : "var(--line-2)"}"><summary><span class="chev"></span><span class="bar"></span><h4>${esc(BOXN[k] || k)}<small>${items.filter((r) => r.tok_s != null).length} with a measured speed</small></h4><span></span><span class="count-pill">${items.length}</span></summary>
           ${items.slice(0, lim).map((r, i) => `<div class="rrow" data-i="${R.indexOf(r)}"><div class="nm"><b title="${esc(r.title)}">${esc(r.title)}</b><span>${esc(r.site)}${r.created ? " · " + esc(r.created) : ""}${r.stars ? " · ★ " + fmt(r.stars) : ""}${r.unverified ? " · unverified" : ""}</span></div>
             <span>${r.engine ? `<span class="chip">${esc(r.engine)}</span>` : '<span class="muted">not stated</span>'}</span>
             <span class="setup">${esc([r.quant, r.spec].filter(Boolean).join(" · ") || "-")}</span>
@@ -721,7 +736,7 @@
       <div class="rule"><span class="big">${R.dispute_points}</span><b>Points apart = disputed</b><p>When sources point opposite ways by more than ${R.dispute_points} points, the model stays on watch.</p></div>
       <div class="rule"><span class="big">${Math.round(R.quality_floor * 100)}%</span><b>Quality floor for a compressed build</b><p>A quant only counts as fitting if it keeps about ${Math.round(R.quality_floor * 100)}% of the full model's quality. Big models tolerate lower bit widths.</p></div>
       <div class="rule"><span class="big">${R.traction.min_likes}</span><b>Likes for a stranger's upload to count</b><p>Or ${fmt(R.traction.min_downloads)} downloads with at least ${R.traction.min_likes_with_downloads} likes. Mirrors and bots inflate downloads.</p></div>
-      <div class="rule"><span class="big">${Object.values(R.boxes).map((b) => b.gb).join("/")}</span><b>GB of room for weights</b><p>${Object.values(R.boxes).map((b) => `${b.label} ${b.gb} GB`).join(" · ")}. A published recipe overrides the size maths.</p></div>
+      <div class="rule"><span class="big">${Object.values(R.boxes).map((b) => b.gb).join("/")}</span><b>GB of room for weights</b><p>${Object.values(R.boxes).map((b) => `${esc(b.label)} ${b.gb} GB`).join(" · ")}. A published recipe overrides the size maths.</p></div>
       <div class="rule"><span class="big" style="color:var(--st-watch)">Off</span><b>Testing and downloads</b><p>Phase 1 is reporting only. Nothing is downloaded, tested or switched; every swap needs your yes.</p></div>
       </div></section><section class="panel"><div class="hd"><h2>Coverage</h2><span class="cap">Models that fit, scored per purpose</span></div><div class="bd scroll">
       ${cover.map(([p, n, two]) => `<div class="hbar" style="grid-template-columns:96px minmax(0,1fr) 52px;cursor:default"><span class="nm">${PL[p]}</span><svg data-frac="${n / Math.max(...cover.map((c) => c[1]), 1)}" data-two="${two / Math.max(n, 1)}"></svg><span class="n">${two}/${n}</span></div>`).join("")}
@@ -802,7 +817,7 @@
     const low = (s.low_bit_options || [])[0];
     const flag = (e.faster_than_ours || []).length ? `<span class="pill st-watch"><i></i>${e.faster_than_ours.length} faster engine${e.faster_than_ours.length > 1 ? "s" : ""}</span>` : "";
     return `<button class="slot ${cur || s.incumbent ? "" : "empty"}" data-slot="${s.id}">
-      <span class="row1"><span class="box" title="${esc(s.label)}">${esc(s.label)}</span>${s.live && s.live.match === false ? '<span class="pill st-alert" title="The server reports a different model"><i></i>check</span>' : ""}</span>
+      <span class="row1"><span class="box" title="${esc(s.label)}">${esc(s.label)}</span>${D.customHardware ? `<span class="budget">${esc(D.boxLabels[s.box] || s.box)}</span>` : ""}${s.live && s.live.match === false ? '<span class="pill st-alert" title="The server reports a different model"><i></i>check</span>' : ""}</span>
       <span class="model" title="${esc(s.incumbent || "")}${cur ? " · scored as " + esc(clean(cur.label)) : ""}">${esc(incName(s) || "Nothing running")}</span>
       <span class="tri"><span title="${s.current_coverage != null ? Math.round(s.current_coverage * 100) + "% of the job is scored" : "no lined-up score"}"><i>Quality</i><b class="num">${q === "n/a" ? "–" : q}</b><small>${s.current_rank ? `#${s.current_rank} of ${s.rank_of}` : q === "n/a" ? "no score" : ""}</small></span>
         <span title="${sp ? esc(sp.note.replace(/<[^>]+>/g, "")) + (sp.streams ? `, total with ${sp.streams} at once` : "") : "no speed measured for this setup"}"><i>tok/s</i><b class="num">${sp ? sp.tok.toFixed(0) : "–"}</b><small>${sp ? (sp.streams ? `${sp.streams} users` : sp.kind === "ours" ? "ours" : "others'") : "none yet"}</small></span>
@@ -879,7 +894,7 @@
     const v = variantById[id]; if (!v) return; const part = v.relation === "part", f = part ? null : fam[v.group] || (v.base && fam[v.base]); const g = groupOf[v.group];
     const facts = `<div class="cols"><div><h4>Why this verdict</h4><ul class="facts">${(v.reasons || []).map((r) => `<li>${esc(say(r))}</li>`).join("") || "<li>No reason recorded</li>"}</ul></div>
       <div><h4>Facts</h4><dl class="kv"><dt>Base model</dt><dd>${esc(g ? g.label : v.base || "itself")}${g?.slot ? ` · runs on ${esc(SLOTNAME[g.slot])}` : ""}</dd><dt>Author</dt><dd>${esc(v.author)}${v.trusted ? " · trusted quantiser" : v.lab ? " · watched lab" : ""}</dd><dt>Published</dt><dd>${esc(v.created)}</dd>
-      <dt>Fits</dt><dd>${Object.entries(v.fit || {}).map(([k, t]) => `${BOX[k] || k}: ${esc(t)}`).join("<br>") || "No box"}</dd><dt>Traction</dt><dd class="num">♥ ${fmt(v.likes)} · ↓ ${fmt(v.downloads)}</dd><dt>Licence</dt><dd>${esc(v.licence || "unknown")}</dd>
+      <dt>Fits</dt><dd>${Object.entries(v.fit || {}).map(([k, t]) => `${esc(BOX[k] || k)}: ${esc(t)}`).join("<br>") || "No box"}</dd><dt>Traction</dt><dd class="num">♥ ${fmt(v.likes)} · ↓ ${fmt(v.downloads)}</dd><dt>Licence</dt><dd>${esc(v.licence || "unknown")}</dd>
       ${v.flags.length ? `<dt>Flags</dt><dd>${v.flags.map((x) => `<span class="chip">${esc(x)}</span>`).join(" ")}</dd>` : ""}</dl></div></div>`;
     const tabs = [{ id: "verdict", label: "Verdict", html: `<div>${pill(v.verdict)} <span class="chip">${REL[v.relation]}</span> ${v.formats.map((x) => `<span class="chip">${esc(x.toUpperCase())}</span>`).join(" ")}</div>${facts}` },
       { id: "scores", label: f ? "Scores (as " + short(clean(f.label), 18) + ")" : "Scores", html: part ? '<p class="muted small">Part of a model, so it never borrows the whole model\'s scores.</p>' : scoresPane(f) }];

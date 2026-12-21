@@ -34,8 +34,9 @@
   function scatter(host, fams, o) {
     host.innerHTML = ""; const r = host.getBoundingClientRect(); const W = Math.max(320, r.width), H = Math.max(240, r.height);
     const m = { l: 44, r: 14, t: 40, b: 34 }; const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Quality against size" }, host);
-    const x = (v) => logx(v, 0.8, 1300, m.l, W - m.r), y = (v) => H - m.b - v / 100 * (H - m.t - m.b);
-    const edges = [0.8, ...o.bands.map((b) => b.max_b), 1300]; const names = [...o.bands.map((b) => b.label), "Too big"];
+    const maxB = Math.max(1300, (o.bands.at(-1)?.max_b || 0) * 1.01);
+    const x = (v) => logx(v, 0.8, maxB, m.l, W - m.r), y = (v) => H - m.b - v / 100 * (H - m.t - m.b);
+    const edges = [0.8, ...o.bands.map((b) => Math.max(0.8, b.max_b)), maxB]; const names = [...o.bands.map((b) => b.label), "Too big"];
     let upper = true;
     edges.slice(0, -1).forEach((a, i) => {
       const x0 = x(a), bw = x(edges[i + 1]) - x0; const g = el("g", {}, svg);
@@ -59,7 +60,7 @@
       const px = x(f.params_b), py = y(f.scores[o.purpose].v); const c = o.colourOf(f); const big = f.status !== "reference";
       const g = el("g", { class: "pt", "data-f": f.family, tabindex: big ? 0 : -1 }, svg);
       el("circle", { cx: px, cy: py, r: big ? 15 : 10, fill: c, opacity: 0.18, class: "halo" }, g);
-      const star = f.proven && f.params_b > o.bands[1].max_b;
+      const star = f.proven && f.params_b > (o.bands[1]?.max_b ?? o.bands[0]?.max_b ?? 0);
       const shape = star ? el("path", { d: `M${px},${py - 9}L${px + 2.6},${py - 2.6}L${px + 9},${py - 2.6}L${px + 4},${py + 1.8}L${px + 6},${py + 8.6}L${px},${py + 4.6}L${px - 6},${py + 8.6}L${px - 4},${py + 1.8}L${px - 9},${py - 2.6}L${px - 2.6},${py - 2.6}Z`, fill: c }, g)
         : el("circle", { cx: px, cy: py, r: big ? 6 : 3.6, fill: big ? c : "var(--muted)", stroke: f.status === "current" ? "var(--text)" : "none", "stroke-width": 1.5, opacity: big ? 1 : 0.7 }, g);
       if (!o.settled) { shape.classList.add("pop"); shape.style.animationDelay = `${120 + i * 12}ms`; }

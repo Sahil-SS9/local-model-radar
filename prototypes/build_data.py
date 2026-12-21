@@ -28,6 +28,15 @@ TYPE_OF_PURPOSE = {"image": "image", "image_edit": "image", "video_i2v": "video"
 OUR_BOXES = ("spark", "spark_pair", "rig_single", "rig_dual")
 
 
+def custom_boxes(conf):
+    """Active sizes for a personalised page; None keeps the original example presentation."""
+    slots, boxes = conf["slots"], conf["radar"]["boxes"]
+    active = {s["box"]: boxes[s["box"]] for s in slots}
+    if slots and all(s.get("example") for s in slots) and all(b.get("example") for b in active.values()):
+        return None
+    return active
+
+
 def max_params(gb, floor=0.97):
     best = 0
     for bits in (6, 4.5, 3.5, 3.0, 2.5, 2.0):
@@ -54,7 +63,7 @@ def _other_tests(board, names, focus, keep=2, top=20):
     return out
 
 
-def _speeds(recipes):
+def _speeds(recipes, boxes=OUR_BOXES):
     """Per family and box: the fastest one-request speed measured at a quant that keeps quality, and the best
     many-at-once throughput. Claims from free text never count."""
     out = defaultdict(dict)
@@ -64,7 +73,7 @@ def _speeds(recipes):
             continue
         low = below_floor(r.get("quant"), fam)
         for box in r.get("boxes") or []:
-            if box not in OUR_BOXES:
+            if box not in boxes:
                 continue
             cur = out[fam].setdefault(box, {"one": None, "many": None, "results": 0})
             cur["results"] += 1
@@ -150,7 +159,8 @@ def main(state_dir, out_path):
     focus += [item_family(i) for k, i in sorted(items.items()) if (disp.get(k) or {}).get("disposition") not in (None, "ignore")]
     board = Scoreboard(recs, 2, 10.0, focus=[f for f in focus if f],
                        margins=conf["radar"].get("benchmarks", {}).get("margins"))
-    speeds = _speeds(recipes)
+    active = custom_boxes(conf)
+    speeds = _speeds(recipes, OUR_BOXES if active is None else active)
 
     fams = {}
     timeline = defaultdict(Counter)
@@ -271,14 +281,21 @@ def main(state_dir, out_path):
                     flags=disp[k].get("flags"), likes=items[k].get("likes"))
                for k in current if "dropped-on-one-source" in (disp[k].get("flags") or [])]
 
+    if active is None:
+        bands = [{"label": "One RTX 3090", "max_b": round(max_params(19) / 1e9)},
+                 {"label": "One DGX Spark", "max_b": round(max_params(90) / 1e9)},
+                 {"label": "Both Sparks", "max_b": round(max_params(180) / 1e9)}]
+    else:
+        floor = conf["radar"].get("quant_quality_floor", 0.97)
+        bands = [{"label": b["label"], "max_b": round(max_params(b["weights_gb"], floor) / 1e9, 2)}
+                 for b in sorted(active.values(), key=lambda b: b["weights_gb"])]
+
     data = {
         "generated_at": run["generated_at"], "since": run["since"], "counts": run["counts"],
         "purposes": PURPOSES, "media_purposes": MEDIA_PURPOSES, "purpose_labels": LABELS,
         "units": dict(PURPOSE_UNITS), "margins": {p: board.unit_margin(p) for p in PURPOSES + MEDIA_PURPOSES},
         "families": out_fams, "slots": slots,
-        "bands": [{"label": "One RTX 3090", "max_b": round(max_params(19) / 1e9)},
-                  {"label": "One DGX Spark", "max_b": round(max_params(90) / 1e9)},
-                  {"label": "Both Sparks", "max_b": round(max_params(180) / 1e9)}],
+        "bands": bands,
         "timeline": [{"day": d, **dict(c)} for d, c in sorted(timeline.items())],
         "tests": watchlist["test"], "watch": watchlist["watch"], "dropped": dropped, "engines": run["engines"],
         "recipes": run["recipes"][:25],
