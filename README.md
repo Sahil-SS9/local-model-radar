@@ -1,14 +1,17 @@
 # Model Radar
 
-A Hermes plugin that watches for new local AI models every day, judges what is worth your attention against the
-machines you actually run, and shows the verdict on a page in Hermes Desktop and the web app. Reporting only:
-nothing is downloaded and nothing runs unless you turn the separate testing switch on.
+Watches for new local AI models every day, judges what is worth your attention against the machines you actually
+run, and shows the verdict on a page. It ships as a Hermes plugin (a page in Hermes Desktop and the web app, a
+settings page, commands and chat tools) and also runs on its own: any scheduler can run the daily job, the page is a
+plain web page, and a small read-only MCP server gives Claude Code, Codex and other clients the same two tools (see
+"Use it without Hermes"). Reporting only: nothing is downloaded and nothing runs unless you turn the separate
+testing switch on.
 
 Built and maintained by Sahil Saghir ([Sahil-SS9](https://github.com/Sahil-SS9)).
 
-[![Model Radar: 349 new local models a week, five worth testing](docs/media/model-radar-preview.gif)](https://github.com/Sahil-SS9/hermes-model-radar/raw/master/docs/media/model-radar-promo.mp4)
+[![Model Radar: 349 new local models a week, five worth testing](docs/media/model-radar-preview.gif)](https://github.com/Sahil-SS9/local-model-radar/raw/master/docs/media/model-radar-promo.mp4)
 
-**The one-minute film:** [download model-radar-promo.mp4](https://github.com/Sahil-SS9/hermes-model-radar/raw/master/docs/media/model-radar-promo.mp4)
+**The one-minute film:** [download model-radar-promo.mp4](https://github.com/Sahil-SS9/local-model-radar/raw/master/docs/media/model-radar-promo.mp4)
 (11 MB). Every shot of the product is a real recording of the page; the music was made locally with ACE-Step 1.5
 (MIT).
 
@@ -36,7 +39,7 @@ Built and maintained by Sahil Saghir ([Sahil-SS9](https://github.com/Sahil-SS9))
 
 From the Hermes plugin catalog once its entry has merged, or straight from this repo:
 
-    hermes plugins install https://github.com/Sahil-SS9/hermes-model-radar.git --enable --yes-deps
+    hermes plugins install https://github.com/Sahil-SS9/local-model-radar.git --enable --yes-deps
 
 Open Hermes Desktop -> Capabilities -> Plugins, or the web app, and the Model Radar page is in the sidebar.
 
@@ -76,7 +79,7 @@ Optional extras:
 
 Model Radar is meant to run once a day. Either:
 
-    0 6 * * * cd /path/to/hermes-model-radar && PYTHONPATH=src python3 -m model_radar --state ~/.hermes/model-radar daily
+    0 6 * * * cd /path/to/local-model-radar && PYTHONPATH=src python3 -m model_radar --state ~/.hermes/model-radar daily
 
 or the same through Hermes's own scheduler (`hermes cron create ... --no-agent`), which also lets the daily
 summary reach Hermes Mobile as an alert if you want that.
@@ -100,7 +103,7 @@ install. Below, `/path/to/...` are placeholders for your own folders.
 ### Run it once, and daily
 
 ```bash
-cd /path/to/hermes-model-radar
+cd /path/to/local-model-radar
 export PYTHONPATH=src
 export RADAR_STATE_DIR=/path/to/radar/state     # your choice; created on first run. Holds the ledger and settings.json
 python3 -m model_radar run                      # collect, sort, write state/reports/latest/ (summary.txt, run.json, report.html)
@@ -119,7 +122,7 @@ a network connection. They never download model files and never test anything: t
 cron (`crontab -e`):
 
 ```cron
-0 6 * * * cd /path/to/hermes-model-radar && PYTHONPATH=src RADAR_STATE_DIR=/path/to/radar/state python3 -m model_radar daily --publish /path/to/radar/page >> /path/to/radar/daily.log 2>&1
+0 6 * * * cd /path/to/local-model-radar && PYTHONPATH=src RADAR_STATE_DIR=/path/to/radar/state python3 -m model_radar daily --publish /path/to/radar/page >> /path/to/radar/daily.log 2>&1
 ```
 
 systemd timer: `~/.config/systemd/user/model-radar-daily.service`
@@ -130,7 +133,7 @@ Description=Model Radar daily run (reporting only)
 
 [Service]
 Type=oneshot
-WorkingDirectory=/path/to/hermes-model-radar
+WorkingDirectory=/path/to/local-model-radar
 Environment=PYTHONPATH=src
 Environment=RADAR_STATE_DIR=/path/to/radar/state
 ExecStart=/usr/bin/python3 -m model_radar daily --publish /path/to/radar/page
@@ -233,7 +236,7 @@ network connection. The page folder is `--page <folder>`, else `$MODEL_RADAR_DAT
 
 Claude Code: put this in `.mcp.json` in your project (Claude Code asks you to approve a project server the first
 time), or add it to your own config with
-`claude mcp add model-radar -e PYTHONPATH=/path/to/hermes-model-radar/src -- python3 -m model_radar.mcp_server --page /path/to/radar/page`
+`claude mcp add model-radar -e PYTHONPATH=/path/to/local-model-radar/src -- python3 -m model_radar.mcp_server --page /path/to/radar/page`
 (the name goes before `-e`, which takes several values):
 
 ```json
@@ -242,14 +245,14 @@ time), or add it to your own config with
     "model-radar": {
       "command": "python3",
       "args": ["-m", "model_radar.mcp_server", "--page", "/path/to/radar/page"],
-      "env": {"PYTHONPATH": "/path/to/hermes-model-radar/src"}
+      "env": {"PYTHONPATH": "/path/to/local-model-radar/src"}
     }
   }
 }
 ```
 
 Codex: add this to `~/.codex/config.toml`, or run
-`codex mcp add model-radar --env PYTHONPATH=/path/to/hermes-model-radar/src -- python3 -m model_radar.mcp_server --page /path/to/radar/page`,
+`codex mcp add model-radar --env PYTHONPATH=/path/to/local-model-radar/src -- python3 -m model_radar.mcp_server --page /path/to/radar/page`,
 which writes the same thing:
 
 ```toml
@@ -258,7 +261,7 @@ command = "python3"
 args = ["-m", "model_radar.mcp_server", "--page", "/path/to/radar/page"]
 
 [mcp_servers.model-radar.env]
-PYTHONPATH = "/path/to/hermes-model-radar/src"
+PYTHONPATH = "/path/to/local-model-radar/src"
 ```
 
 Other clients take the same three things: the command `python3`, the arguments above, and `PYTHONPATH` pointing at this
