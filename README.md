@@ -75,6 +75,13 @@ Optional extras:
   `{"items": [...]}` and set `enabled: true`; the radar treats its output as another source, counted like
   the rest. Shipped off.
 
+### Which builds match your hardware?
+
+MLX and CoreML go only to Apple silicon. Model Radar routes ONNX and OpenVINO builds to CPU machines;
+this is a conservative recommendation policy, not a claim that those formats cannot run on accelerators.
+bitsandbytes builds are not recommended. Set the size's `kind` to `apple`, `cpu`, `nvidia` or `other`.
+The untouched example setup retains its original format rules, including its existing non-language-model handling.
+
 ## The daily run
 
 Model Radar is meant to run once a day. Either:

@@ -40,16 +40,24 @@ def modality_of(item):
     return None, False
 
 
-def unserved_format(item, modality):
-    """Formats none of our engines (vLLM, TensorFold, llama.cpp, ComfyUI) serve."""
-    name = (item.get("id") or "").split("/")[-1]
-    tags = set(item.get("tags") or [])
-    if "mlx" in tags or item.get("author") == "mlx-community" or re.search(r"(?i)(^|[-_.])mlx($|[-_.])", name):
-        return "MLX (Apple only)"
-    if "bitsandbytes" in tags or re.search(r"(?i)bnb[-_]?(4|8)bit", name):
+FORMAT_HARDWARE = {
+    "MLX": ("apple", "Apple silicon"),
+    "CoreML": ("apple", "Apple silicon"),
+    "ONNX": ("cpu", "a CPU machine"),
+    "OpenVINO": ("cpu", "a CPU machine"),
+}
+
+
+def restricted_format(item):
+    name = (item.get("id") or "").split("/")[-1].lower()
+    tags = {t.lower() for t in item.get("tags") or []}
+    if "bitsandbytes" in tags or re.search(r"bitsandbytes|bnb[-_]?(4|8)bit", name):
         return "bitsandbytes"
-    if modality == "llm" and ({"onnx", "openvino", "coreml"} & tags or re.search(r"(?i)(onnx|openvino|coreml)", name)):
-        return "ONNX/OpenVINO/CoreML"
+    if "mlx" in tags or item.get("author") == "mlx-community" or re.search(r"(^|[-_.])mlx($|[-_.])", name):
+        return "MLX"
+    for fmt in ("CoreML", "OpenVINO", "ONNX"):
+        if fmt.lower() in tags or fmt.lower() in name:
+            return fmt
     return None
 
 
@@ -246,10 +254,27 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
     if BASE_RE.search(name):
         reasons.append("base pretraining checkpoint, not a serving model")
         return out("ignore")
-    fmt = unserved_format(item, modality)
-    if fmt:
-        reasons.append(f"format our engines do not serve ({fmt})")
+    fmt = restricted_format(item)
+    if fmt == "bitsandbytes":
+        reasons.append("format our engines do not serve (bitsandbytes)")
         return out("ignore")
+    if fmt in FORMAT_HARDWARE:
+        kind, hardware = FORMAT_HARDWARE[fmt]
+        boxes = cfg["boxes"]
+        legacy = bool(slots) and all(s.get("example") and boxes[s["box"]].get("example")
+                                     and boxes[s["box"]].get("kind", "nvidia") == "nvidia" for s in slots)
+        if legacy and (fmt == "MLX" or modality == "llm"):
+            display = "MLX (Apple only)" if fmt == "MLX" else "ONNX/OpenVINO/CoreML"
+            reasons.append(f"format our engines do not serve ({display})")
+            return out("ignore")
+        if not legacy:
+            slots = [s for s in slots if boxes[s["box"]].get("kind") == kind]
+            if not slots:
+                reasons.append(f"{fmt} builds run on {hardware}; none of your machines is one")
+                return out("ignore")
+            if not any(s.get("modality") == modality for s in slots):
+                reasons.append(f"{fmt} needs a {modality} slot on {hardware}; none is configured")
+                return out("ignore")
     lic = licence_class(item.get("licence"), cfg)
     if lic == "non-commercial":
         flags.append("non-commercial-licence")
