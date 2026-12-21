@@ -195,3 +195,33 @@ class RecipeHardwareIdentityTests(unittest.TestCase):
                     raw = {k: v for k, v in row.items() if k != 'hardware_match'}
                     ledger.upsert_item(dict(raw, boxes=[box], **record), NOW.timestamp())
                     self.assertEqual(_proven(ledger, conf['radar']['boxes']), {})
+
+class EditedShippedSizeTests(unittest.TestCase):
+    """An edited example size with no match terms describes other hardware, so the shipped card's recipes are no proof."""
+
+    RECIPE = {"boxes": ["rig_single"], "title": "RTX 3090"}
+
+    def boxes(self, **change):
+        from model_radar import settings as st
+        from model_radar.config import load_config
+        conf = load_config()
+        s = st.defaults(conf)
+        if change:
+            shipped = {k: conf["radar"]["boxes"]["rig_single"][k] for k in ("label", "usable_gb", "weights_gb")}
+            s["boxes"] = {"rig_single": dict(shipped, **change)}
+        self.assertEqual(st.validate(s, conf), [])
+        return st.effective(conf, s)["radar"]["boxes"]
+
+    def proof(self, **change):
+        from model_radar.recipes import recipe_hardware_boxes
+        return recipe_hardware_boxes(self.RECIPE, self.boxes(**change))
+
+    def test_another_card_memory_or_kind_withholds_the_shipped_proof(self):
+        for change in ({"label": "RTX 4090"}, {"usable_gb": 12, "weights_gb": 10}, {"kind": "apple"}):
+            with self.subTest(change=change):
+                self.assertEqual(self.proof(**change), [])
+
+    def test_the_same_card_renamed_or_with_less_room_for_weights_keeps_it(self):
+        for change in ({}, {"label": "My RTX 3090"}, {"weights_gb": 16}):
+            with self.subTest(change=change):
+                self.assertEqual(self.proof(**change), ["rig_single"])

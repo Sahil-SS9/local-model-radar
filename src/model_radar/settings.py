@@ -13,6 +13,7 @@ from pathlib import Path
 
 from model_radar import files
 from model_radar.net import server_url_problem
+from model_radar.recipes import box_of
 from model_radar.scores import PURPOSE_UNITS
 
 VERSION = 1
@@ -305,6 +306,13 @@ def update(path, conf, change):
         return save(path, s if new is None else new, conf)
 
 
+def _other_hardware(key, box, shipped):
+    """Whether an edited shipped size now describes different hardware: other memory, another kind, or a name that is
+    neither the shipped one nor one that names the same card."""
+    return (box.get("usable_gb") != shipped.get("usable_gb") or box["kind"] != shipped.get("kind", "nvidia")
+            or (box.get("label") != shipped.get("label") and key not in box_of(box.get("label"))))
+
+
 def effective(conf, s):
     """The config the radar runs on: the shipped config with these settings on top. The input is not changed."""
     eff = copy.deepcopy(conf)
@@ -313,6 +321,9 @@ def effective(conf, s):
         key: dict({"kind": "nvidia" if key in shipped_boxes else "other"}, **box)
         for key, box in _boxes(conf, s).items()
     }
+    for key, box in eff["radar"]["boxes"].items():
+        if key in shipped_boxes and _other_hardware(key, box, shipped_boxes[key]):
+            box["repurposed"] = True  # recipes for the shipped card are no proof for it (recipes.recipe_hardware_boxes)
     machines = s.get("machines") or {}
     slots = []
     for m in conf["slots"]:

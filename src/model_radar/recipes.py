@@ -158,7 +158,7 @@ def recipe_hardware_boxes(recipe, hardware):
         # A fieldless record has the old shipped meaning, never a custom one.
         saved = matched.get(box) if "hardware_match" in recipe else "shipped"
         if saved == "shipped":
-            if now is None and box in OUR_BOXES:
+            if now is None and box in OUR_BOXES and not hardware[box].get("repurposed"):
                 out.append(box)
         elif now is not None and now == saved:
             out.append(box)
