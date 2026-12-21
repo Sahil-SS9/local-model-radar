@@ -17,12 +17,27 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(s["sources"]["x"]["accounts"], conf["watch"]["x_handles"])
         self.assertFalse(s["sources"]["x"]["enabled"])            # X stays off until switched on
         self.assertEqual(s["sources"]["x"], {"enabled": False, "accounts": conf["watch"]["x_handles"]})
-        self.assertTrue(s["sources"]["discord"]["enabled"])       # the shipped config has a community lookup
+        community = conf["watch"]["community"]                    # on only when a lookup command is set up and not off
+        self.assertEqual(s["sources"]["discord"]["enabled"],
+                         bool(community.get("command")) and community.get("enabled", True) is not False)
         self.assertEqual(s["daily_time"], "06:00")
         self.assertEqual(s["testing"], {"enabled": False, "scope": "speed-and-quality", "machine": None,
                                         "keep_days": 2, "server": None, "downloads": None, "baseline_repo": None,
                                         "launch": None})
         self.assertEqual(st.validate(s, conf), [])
+
+    def test_a_lookup_with_no_command_or_shipped_off_starts_off_and_one_with_a_command_starts_on(self):
+        """A stranger's first run showed the shipped-off lookup as a failed source: it was switched on by default
+        and tried to run an empty command."""
+        conf = load_config()
+        conf["watch"]["community"] = {"name": "x", "enabled": False, "command": [], "timeout_s": 5}
+        self.assertFalse(st.defaults(conf)["sources"]["discord"]["enabled"])
+        conf["watch"]["community"] = {"name": "x", "enabled": False, "command": ["lookup"], "timeout_s": 5}
+        self.assertFalse(st.defaults(conf)["sources"]["discord"]["enabled"])
+        conf["watch"]["community"] = {"name": "x", "command": [], "timeout_s": 5}
+        self.assertFalse(st.defaults(conf)["sources"]["discord"]["enabled"])
+        conf["watch"]["community"] = {"name": "x", "command": ["lookup"], "timeout_s": 5}
+        self.assertTrue(st.defaults(conf)["sources"]["discord"]["enabled"])
 
     def test_a_setup_without_a_community_lookup_has_discord_off(self):
         conf = load_config()

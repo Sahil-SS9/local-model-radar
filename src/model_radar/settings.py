@@ -35,13 +35,19 @@ class SettingsError(Exception):
         self.problems = problems
 
 
+def community_on(watch):
+    """Whether the community lookup starts on: only when a command is set up and the shipped entry is not off."""
+    community = watch.get("community") or {}
+    return bool(community.get("command")) and community.get("enabled", True) is not False
+
+
 def defaults(conf):
     watch = conf["watch"]
     return {
         "version": VERSION,
         "daily_time": "06:00",
         "sources": {"x": {"enabled": False, "accounts": list(watch.get("x_handles") or [])},
-                    "discord": {"enabled": bool(watch.get("community"))}},
+                    "discord": {"enabled": community_on(watch)}},
         "boxes": {},
         "machines": {},
         "testing": {"enabled": False, "scope": SCOPES[0], "machine": None, "keep_days": 2, "server": None,
