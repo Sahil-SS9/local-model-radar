@@ -126,10 +126,14 @@ def box_of(text):
 _MULTI = re.compile(r"\b(?:[2-9]|[1-9][0-9]+)\s*x\s*(?=[a-z0-9])|\bx\s*(?:[2-9]|[1-9][0-9]+)\b|"
                     r"\b(?:dual|triple|quad|pair of|two|three|four|multi gpu)\b|"
                     r"\b(?:tp|tensor parallel|gpus)\s*[:=]\s*(?:[2-9]|[1-9][0-9]+)\b|"
-                    r"\b(?:[2-9]|[1-9][0-9]+)\s+(?:nvidia |geforce |amd )*(?:rtx|gtx|radeon|dgx|(?:30|40|50)\d{2})\b")
+                    r"\b(?:[2-9]|[1-9][0-9]+)\s+(?:nvidia |geforce |amd )*(?:rtx|gtx|radeon|dgx|(?:30|40|50)\d{2})\b|"
+                    r"\b(?:[2-9]|[1-9][0-9])\s*x(?![a-z0-9])")
 _CARD = re.compile(r"\b(?:(?:rtx|gtx|rx)\s*(?:pro\s*)?\d{3,5}[a-z]*|"
                    r"(?:30|40|50)\d{2}[a-z]*|(?:a|h|b|l|mi)\d{2,4}[a-z]*)\b")
+_CARD_LIST = re.compile(r"(?:\s*\d+\s*gb)?\s*(?:[;,&/]|\band\b)\s*(?:(?:nvidia|geforce|amd|radeon)\s*)*")
 _GPU_SUFFIX = re.compile(r"\s+(?:ti|super|d|d v2|m|xt|xtx|mobile|laptop)\b")
+_APPLE = re.compile(r"\bm\d$")
+_APPLE_SUFFIX = re.compile(r"\s+(?:pro|max|ultra)\b")
 _MOBILE = re.compile(r"\b(?:laptop|mobile|max q|notebook)\b")
 
 
@@ -138,11 +142,22 @@ def _hardware_text(text):
     return re.sub(r"[\s_-]+", " ", text).strip()
 
 
+def _card_names(text):
+    return {re.sub(r"^(rtx|gtx|rx)\s*", "", m[0]) for m in _CARD.finditer(_hardware_text(text))}
+
+
 def _match_identity(spec):
     # Exact, normalised configuration identity, not overlap of aliases: a shared
     # alias is not proof that the two configurations describe the same hardware.
     terms = sorted({_hardware_text(t) for t in spec.get("match") or ()} - {""})
-    return {"kind": spec.get("kind", "other"), "terms": terms} if terms else None
+    return {"kind": spec.get("kind", "other"), "terms": terms, "usable_gb": spec.get("usable_gb")} if terms else None
+
+
+def _label_disagrees(spec):
+    """A label naming one card while the match terms name another: edited halfway, so nothing is proof for it."""
+    named = _card_names(spec.get("label"))
+    terms = set().union(*(_card_names(t) for t in spec.get("match") or ()))
+    return bool(named and terms and not named & terms)
 
 
 def recipe_hardware_boxes(recipe, hardware):
@@ -160,7 +175,7 @@ def recipe_hardware_boxes(recipe, hardware):
         if saved == "shipped":
             if now is None and box in OUR_BOXES and not hardware[box].get("repurposed"):
                 out.append(box)
-        elif now is not None and now == saved:
+        elif now is not None and now == saved and not _label_disagrees(hardware[box]):
             out.append(box)
     return out
 
@@ -177,8 +192,10 @@ def _custom_boxes(text, hardware):
         return []
     text = _hardware_text(text)
     cards = list(_CARD.finditer(text))
-    if len({re.sub(r"^(rtx|gtx|rx)\s*", "", m[0]) for m in cards}) > 1:
+    if len(_card_names(text)) > 1:
         return []
+    if any(_CARD_LIST.fullmatch(text[a.end():b.start()]) for a, b in zip(cards, cards[1:])):
+        return []  # "RTX 4090; RTX 4090" lists two cards
     if "+" in text and len(cards) > 1:
         return []
     hits = []
@@ -193,6 +210,8 @@ def _custom_boxes(text, hardware):
             # For an explicitly named multi-chip setup, do not accept a larger or
             # differently described count elsewhere in the same row.
             if any(m[0] not in term for m in _MULTI.finditer(text)):
+                continue
+            if _APPLE.search(term) and _APPLE_SUFFIX.match(text[match.end():]):
                 continue
             if _CARD.search(term) and (_GPU_SUFFIX.match(text[match.end():]) or
                                       (_MOBILE.search(text) and not _MOBILE.search(term))):

@@ -859,7 +859,7 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
                    for r in ledger.items_of_kinds(["recipe", "recipe-repo"])]
     engine_status = eng.status(fetch, catalogue, since) if catalogue else {}
     use = eng.in_use(catalogue, slots)
-    evidence = eng.evidence(all_recipes, catalogue)
+    evidence = eng.evidence(all_recipes, catalogue, cfg["boxes"])
     engine_catalogue = [dict(e, in_use=use.get(e["name"], []), github=engine_status.get(e["name"]),
                              evidence=evidence["engines"].get(e["name"])) for e in catalogue]
     weigh = eng.weigh_up(all_recipes, catalogue, slots)

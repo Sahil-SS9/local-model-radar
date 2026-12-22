@@ -31,10 +31,15 @@ TYPE_OF_PURPOSE = {"image": "image", "image_edit": "image", "video_i2v": "video"
 def custom_boxes(conf):
     """Active sizes for a personalised page; None (no size added or changed) keeps the original names."""
     slots, boxes = conf["slots"], conf["radar"]["boxes"]
-    active = {s["box"]: boxes[s["box"]] for s in slots}
-    if slots and not any(b.get("custom") for b in active.values()):
-        return None
-    return active
+    active = {s["box"]: boxes[s["box"]] for s in slots if s["box"] in boxes}
+    return active if any(b.get("custom") for b in active.values()) else None
+
+
+def largest_fit(active, floor):
+    """Billions of parameters the largest size in use holds at the quality floor (shipped sizes: both Sparks)."""
+    if active is None:
+        return max_params(180) / 1e9
+    return max_params(max(b["weights_gb"] for b in active.values()), floor) / 1e9
 
 
 def max_params(gb, floor=0.97):
@@ -110,11 +115,16 @@ def _project_saved_fits(items, decisions, recipes, boxes):
         bad = {b for b in stale if "recipe" in fit.get(b, "")}
         if not bad:
             continue
+        gone = {fit[b] for b in bad} - {text for b, text in fit.items() if b not in bad}
         fit = {b: text for b, text in fit.items() if b not in bad}
         flags = [f for f in flags if not (f.startswith(("low-bit-fit:", "offload-fit:")) and f.split(":", 1)[1] in bad)]
         if not any("recipe" in text for text in fit.values()):
             flags = [f for f in flags if f != "proven-fit"]
-        decisions[key] = dict(result, fit=fit, flags=flags)
+        decisions[key] = shown = dict(result, fit=fit, flags=flags)
+        if result.get("reasons"):
+            shown["reasons"] = [r for r in result["reasons"] if r not in gone]
+        if any(str(result.get("why") or "").startswith(text) for text in gone):
+            shown["why"] = (shown.get("reasons") or ["its saved recipe is for other hardware"])[0]
 
 
 def in_window(item, first_seen, since):
@@ -205,7 +215,7 @@ def main(state_dir, out_path):
         recent_recipes = [dict(r, boxes=attributed[r["key"]]["boxes"]) for r in recent_recipes
                           if r["key"] in attributed and attributed[r["key"]]["boxes"]]
         catalogue = conf.get("engines") or []
-        ev = engines.evidence(attributed.values(), catalogue)
+        ev = engines.evidence(attributed.values(), catalogue, boxes)
         engine_catalogue = [dict(e, evidence=ev["engines"].get(e["name"])) for e in engine_catalogue]
         untracked = ev["untracked"]
         engine_comparisons = engines.weigh_up(attributed.values(), catalogue, conf["slots"])
@@ -309,7 +319,7 @@ def main(state_dir, out_path):
         f["repo"] = repo
         f["open"] = bool(open_found.get(fam)) or bool(info.get(fam)) or f["status"] not in ("reference",) or (
             "/" in str(names.get(fam, "")))
-    both_max = max_params(180) / 1e9
+    both_max = largest_fit(active, conf["radar"].get("quant_quality_floor", 0.97))
     out_fams = []
     for fam, f in fams.items():
         scores = {}
@@ -328,7 +338,7 @@ def main(state_dir, out_path):
                  speeds=speeds.get(fam) or {}, params_b=round(f["params"] / 1e9, 2 if f["params"] < 1e10 else 1)
                  if f["params"] else None)
         f.pop("params")
-        # Fits our hardware: within both Sparks at the quality floor, proven by a recipe, or already running here.
+        # Fits our hardware: within the largest size in use at the quality floor, proven by a recipe, or already running here.
         f["fits"] = bool(f["status"] == "current" or f["proven"] or (f["params_b"] and f["params_b"] <= both_max))
         out_fams.append(f)
 

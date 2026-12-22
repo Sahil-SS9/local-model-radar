@@ -92,8 +92,9 @@ On CPU, Model Radar picks the smallest fitting build that keeps the quality floo
 To opt in to speed recipes for your own hardware, add precise match terms, for example
 `hermes model-radar hardware set my-gpu 'match=RTX 4090,4090'`. The first term also supplies a GitHub recipe search
 (up to three extra searches per run). When replacing hardware, update its match terms. Radar stops using
-results saved for the old match terms as proof for that size. If you switch back, matching saved results
-become eligible again.
+results saved for the old match terms, memory or kind as proof for that size. Adding match terms to a size that had
+none also sets its saved results aside, until a daily run finds recipes naming your hardware. If you switch back,
+matching saved results become eligible again.
 
 ## The daily run
 
@@ -180,7 +181,8 @@ Settings live in `settings.json` in the state folder (`$RADAR_STATE_DIR/settings
 stops the run with a plain message and exit status 2, so fix it or delete it to start again from the shipped settings.
 
 - `boxes`: your hardware classes, each with a `label`, `usable_gb` (memory the card or machine has) and `weights_gb`
-  (how much of it model weights may take).
+  (how much of it model weights may take). Optional: `kind` (`nvidia`, `apple`, `cpu` or `other`) and `match` (a list
+  of chip names, like `["RTX 4090", "4090"]`).
 - `machines`: what the radar judges new models against. Each has a `label`, a `box`, a `modality`, `purposes` (what
   it is for, weighted 0 to 1), and optionally `incumbent` (the model it serves now), `serves` and `live`
   (`{"url": ".../v1/models"}`: the radar makes a read-only `GET` there to check what the machine is serving; plain

@@ -456,7 +456,8 @@ def dispatch(args, data_dir):
 
                 def reset(fresh):
                     fresh["boxes"].pop(args.size, None)
-                return _save(path, conf, reset, f"Saved: hardware size {args.size} is back to the shipped one")[0]
+                done = "is back to the shipped one" if args.size in conf["radar"]["boxes"] else "is removed"
+                return _save(path, conf, reset, f"Saved: hardware size {args.size} {done}")[0]
             def set_size(fresh):
                 current = fresh["boxes"].get(args.size, conf["radar"]["boxes"].get(args.size, {}))
                 fresh["boxes"][args.size] = _hardware_change(args.fields, current)

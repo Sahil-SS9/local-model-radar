@@ -67,14 +67,14 @@ def status(fetch, catalogue, since):
     return rows
 
 
-def evidence(recipes, catalogue):
+def evidence(recipes, catalogue, hardware=OUR_BOXES):
     """Per engine: recipes on our hardware and the best measured speed per box. Engines seen in recipes but not
     in the catalogue are listed so they can be considered."""
     known = {e["name"] for e in catalogue}
     engines, untracked = {}, {}
     for r in recipes:
         eng = r.get("engine")
-        boxes = [b for b in r.get("boxes") or [] if b in OUR_BOXES]
+        boxes = [b for b in r.get("boxes") or [] if b in hardware]
         if not eng or not boxes:
             continue
         bucket = engines if eng in known else untracked

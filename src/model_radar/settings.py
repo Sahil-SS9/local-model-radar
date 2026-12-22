@@ -92,6 +92,11 @@ def _shape_problems(s):
     sources = s.get("sources") if isinstance(s.get("sources"), dict) else {}
     out += [(f"sources.{key}", "must be a set of settings") for key in ("x", "discord")
             if key in sources and not isinstance(sources[key], dict)]
+    for bid, box in (s["boxes"] if isinstance(s.get("boxes"), dict) else {}).items():
+        if not isinstance(box, dict):
+            out.append((f"boxes.{bid}", "a hardware class needs a label, usable_gb and weights_gb above 0"))
+        elif "match" in box and not (isinstance(box["match"], list) and all(isinstance(t, str) for t in box["match"])):
+            out.append((f"boxes.{bid}.match", "use up to 8 chip names or aliases, as a list like [\"RTX 4090\", \"4090\"]"))
     return out
 
 
