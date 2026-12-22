@@ -1,6 +1,6 @@
 """Benchmark scoreboard: family names, cross-checked per-purpose scores, comparisons and quant quality.
 
-Rules (Sahil, 17/12/26): never trust one source; a verdict needs at least two independent sources; sources
+Rules: never trust one source; a verdict needs at least two independent sources; sources
 that point opposite ways make a comparison "disputed"; models are judged per slot against what runs there.
 """
 import re
@@ -8,7 +8,7 @@ from statistics import mean
 
 
 def is_claim_source(source):
-    """True for a claim source; claims are never independent leaderboard evidence (R1 G2)."""
+    """True for a claim source; claims are never independent leaderboard evidence."""
     return str(source or "").startswith("claim:")
 
 
@@ -146,7 +146,7 @@ def _fit(xs, ys):
 
 
 class Scoreboard:
-    """Cross-checked per-purpose scores, judged on one scale (Sahil 18/12: "the scoring doesnt look correct").
+    """Cross-checked per-purpose scores, judged on one scale.
 
     - Values stay on their own 0-100 scale: a short list can never turn a model into a perfect 100.
     - Per purpose, one leaderboard is the anchor (the one covering most of the models we care about). Another
@@ -167,7 +167,7 @@ class Scoreboard:
             if r.get("value") is None:
                 continue
             if r.get("claim") or is_claim_source(r.get("source")):
-                continue  # R1 G2: claims never enter the independent scoreboard
+                continue  # Claims never enter the independent scoreboard
             fam = family_key(r.get("name"))
             if not fam:
                 continue
@@ -298,7 +298,7 @@ class Scoreboard:
     def compare(self, cand, inc, weights, margin=3.0, one_source_gap=None):
         """Like-for-like gap between two models. Each purpose's gap is measured in its own margins, so a 25-point
         Elo gap and a 3-point benchmark gap weigh the same; "diff" is reported in the purposes' own units.
-        R1 G2: a confirmed win needs two independent supporting sources; one independent source ahead is
+        A confirmed win needs two independent supporting sources; one independent source ahead is
         provisional and needs >=50% coverage of the slot's positive weights and positive deltas on every compared
         purpose. Coverage and missing purposes are always reported."""
         positive = {p: w for p, w in (weights or {}).items() if w > 0}

@@ -38,7 +38,7 @@ def write_page(out, generated_at=RUN_AT, families=1, tests=5, watch=32):
 
 
 class DailyRunTests(unittest.TestCase):
-    """Sahil 18/12: run the radar once a day, reporting only, nothing posted anywhere."""
+    """Run the radar once a day, reporting only, nothing posted anywhere."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -82,7 +82,7 @@ class DailyRunTests(unittest.TestCase):
 
 
     def test_the_daily_path_runs_offline_with_an_injected_fetch_and_agrees_through_the_page(self):
-        """R1 round-2 G6: cli.run_radar + daily.daily offline (fake fetch), through page build and check_page."""
+        """Cli.run_radar + daily.daily offline (fake fetch), through page build and check_page."""
         import tempfile
         from model_radar import cli, daily as dl, surface
         from tests.test_pipeline import make_fetch, NOW as TNOW
@@ -207,7 +207,7 @@ class ScheduleConfigTests(unittest.TestCase):
 
 
 def _load_page_builder():
-    path = Path(__file__).resolve().parents[1] / "prototypes" / "console" / "build_console_data.py"
+    path = Path(__file__).resolve().parents[1] / "page" / "build_console_data.py"
     spec = importlib.util.spec_from_file_location("build_console_data_under_test", path)
     assert spec and spec.loader, path
     module = importlib.util.module_from_spec(spec)

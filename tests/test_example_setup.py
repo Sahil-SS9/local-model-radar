@@ -84,7 +84,7 @@ class PageFollowsSettingsTests(unittest.TestCase):
 
     def console(self):
         out = self.state / "data.js"
-        tpw._load(tpw.PROTOTYPES / "console" / "build_console_data.py", "build_console_data_under_test").main(
+        tpw._load(tpw.PAGE / "build_console_data.py", "build_console_data_under_test").main(
             str(self.state), str(out))
         raw = out.read_text()
         return json.loads(raw[raw.index("=") + 1:].strip().rstrip(";"))
@@ -210,8 +210,8 @@ class NoticeSurfacesTests(unittest.TestCase):
 
 class PageAndSettingsScriptTests(unittest.TestCase):
     def test_the_page_shows_the_notice_from_its_data_and_escapes_it(self):
-        js = (ROOT / "prototypes" / "console" / "src" / "app.js").read_text()
-        html = (ROOT / "prototypes" / "console" / "src" / "index.html").read_text()
+        js = (ROOT / "page" / "src" / "app.js").read_text()
+        html = (ROOT / "page" / "src" / "index.html").read_text()
         self.assertIn('id="setupNote"', html)
         self.assertIn("D.examples", js)
         self.assertIn("esc(D.examples.message)", js)
@@ -223,7 +223,7 @@ class PageAndSettingsScriptTests(unittest.TestCase):
 
 
 class ShippedTextTests(unittest.TestCase):
-    """Shipped defaults and the sample data describe an example setup, not the author's own machines."""
+    """Shipped defaults describe an example setup, not the author's own machines."""
 
     PERSONAL = ("Sahil", "Spark 1", "Spark 2", "GPU0", "GPU1", "Severian", "Rig main", "Rig aux")
 
@@ -232,13 +232,6 @@ class ShippedTextTests(unittest.TestCase):
             text = (ROOT / "config" / name).read_text()
             self.assertEqual([w for w in self.PERSONAL if w in text], [], name)
             self.assertEqual(re.findall(r"\b[Oo]ur\b[^\n]{0,40}", text), [], name)  # "our rig", "our speech stack"
-
-    def test_the_sample_data_uses_the_example_machine_names(self):
-        text = (ROOT / "prototypes" / "data.json").read_text()
-        self.assertEqual([w for w in self.PERSONAL if w in text], [])
-        shipped = {m["id"]: m["label"] for m in load_config()["slots"]}
-        sample = {s["id"]: s["label"] for s in json.loads(text)["slots"]}
-        self.assertEqual(sample, shipped)
 
 
 if __name__ == "__main__":

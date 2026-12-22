@@ -1,7 +1,6 @@
-"""Console data: everything the Model Radar console prototype shows, from one radar state folder (read-only).
+"""Console data: everything the Model Radar page shows, from one radar state folder (read-only).
 
-Usage: python3 prototypes/console/build_console_data.py <state dir> <out data.js>
-Prototype support code, not product code.
+Usage: python3 page/build_console_data.py <state dir> <out data.js>
 """
 import json
 import sqlite3
@@ -12,10 +11,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(HERE.parent))
-import build_data  # noqa: E402  (prototypes/build_data.py: families, slots, bands, timeline)
+sys.path.insert(0, str(HERE))
+import build_data  # noqa: E402  (page/build_data.py: families, slots, bands, timeline)
 from model_radar import settings as radar_settings  # noqa: E402
 from model_radar.config import load_config  # noqa: E402
 from model_radar.net import web_url  # noqa: E402

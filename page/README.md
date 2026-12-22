@@ -13,7 +13,7 @@ Layers: Ctrl K palette, peek drawers, compare tray, settings (look, ink, light/d
 
 ## Build
 
-    python3 prototypes/console/build_console.py <state folder> <output folder>
+    python3 page/build_console.py <state folder> <output folder>
 
 Optional fonts: set `MODEL_RADAR_FONTS` to a folder holding the OFL `.woff2` files named in
 `build_console.py` (League Gothic, Geist, JetBrains Mono, Instrument Serif, Inter Tight, IBM Plex Mono, Syne,

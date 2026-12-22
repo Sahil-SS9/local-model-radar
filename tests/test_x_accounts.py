@@ -1,7 +1,7 @@
-"""X accounts are checked when they are added (Sahil 18/12, 3A: validation preferred over a warning label).
+"""X accounts are checked when they are added.
 
-The check asks X's public embed lookup (publish.x.com/oembed), the same public service Sahil's X tools already use:
-no login, no browser, nothing on his account, no paid or official API. A made-up account is refused; when X cannot be
+The check asks X's public embed lookup (publish.x.com/oembed), a public service:
+no login, no browser, nothing on your account, no paid or official API. A made-up account is refused; when X cannot be
 reached the account is kept as "not checked yet" and the daily run checks it again.
 """
 import json

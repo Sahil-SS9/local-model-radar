@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'prototypes'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'page'))
 from model_radar import plugin_cli, settings, surface, testing
 from model_radar.config import load_config
 from model_radar.sort import classify_model

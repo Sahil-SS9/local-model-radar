@@ -1,4 +1,4 @@
-"""Build the prototype dataset from a radar state folder (read-only). Prototype support code, not product code."""
+"""The page's models, machines, speeds and timeline, from a radar state folder (read-only)."""
 import json
 import sqlite3
 import sys
@@ -130,7 +130,7 @@ def _project_saved_fits(items, decisions, recipes, boxes):
 def in_window(item, first_seen, since):
     """The page covers the radar's own look-back window: uploads created since `since` (ISO time), or first seen
     since then when an upload has no date. A daily run judges only what is new, so the page reads every upload's
-    latest verdict from the ledger over this window instead of the run's own lists (Sahil 18/12: daily runs)."""
+    latest verdict from the ledger over this window instead of the run's own lists."""
     day = (item.get("created_at") or "")[:10]
     if day:
         return day >= since[:10]

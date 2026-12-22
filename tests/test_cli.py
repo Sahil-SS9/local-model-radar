@@ -49,7 +49,7 @@ class FetcherTests(unittest.TestCase):
 
 
 class CommunitySourceTests(unittest.TestCase):
-    """Sahil 18/12 (4B): the daily run reads a community's shared models through a community lookup's own lookup."""
+    """The daily run reads a community's shared models through a community lookup's own lookup."""
 
     def test_the_shipped_lookup_is_off_until_you_bring_your_own(self):
         """The shipped community source is a disabled example: point community at your own local lookup."""
@@ -72,7 +72,7 @@ class CommunitySourceTests(unittest.TestCase):
 
 
 class SettingsReachTheRunTests(unittest.TestCase):
-    """E10 P2: a run reads the settings kept in its state folder; with none it runs on the shipped config."""
+    """A run reads the settings kept in its state folder; with none it runs on the shipped config."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Source for docs/images/how-it-works.png and judging.png. Rendered at 1280 px wide, 2x, one <section> per image. -->
+<style>
+@font-face{font-family:LG;src:url(fonts/league-gothic-latin-400-normal.woff2)}
+@font-face{font-family:G;src:url(fonts/geist-sans-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:G;src:url(fonts/geist-sans-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:JB;src:url(fonts/jetbrains-mono-latin-500-normal.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0705;width:1280px;font:400 20px/1.4 G,system-ui,sans-serif;color:#d9c6ad}
+section{width:1280px;padding:44px 48px 40px;background:radial-gradient(900px 420px at 50% 0,#1d130a,#0a0705 70%)}
+h1{font:400 52px/1 LG,Impact,sans-serif;letter-spacing:.045em;text-transform:uppercase;color:#f7ecdd}
+.sub{margin:10px 0 30px;font-size:22px;color:#a38e75}
+h2{font:400 31px/1 LG,Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#ffb21e;margin-bottom:10px}
+b{color:#f7ecdd;font-weight:600}
+.card{border:1.5px solid rgba(255,176,72,.28);background:#150e08;border-radius:6px;padding:20px 22px}
+.hot{border-color:#ffb21e;background:#1f140a}
+.blue{border-color:#78c6ff}.blue h2{color:#78c6ff}
+.row{display:grid;gap:18px}
+.tag{font:500 20px/1 JB,monospace;color:#d9c6ad;letter-spacing:.02em}
+svg{display:block}
+.step{position:relative;padding-top:22px}
+.n{font:500 19px/34px JB,monospace;width:34px;height:34px;border-radius:50%;background:#ffb21e;color:#1c1000;text-align:center;margin-bottom:12px}
+.n.b{background:#78c6ff}
+table{border-collapse:separate;border-spacing:0 10px;width:100%}
+td{padding:15px 20px;background:#150e08;border-top:1.5px solid rgba(255,176,72,.2);border-bottom:1.5px solid rgba(255,176,72,.2);vertical-align:middle}
+td:first-child{border-left:5px solid var(--c);border-radius:6px 0 0 6px;width:57%}
+td:last-child{border-right:1.5px solid rgba(255,176,72,.2);border-radius:0 6px 6px 0}
+td .v{font:400 28px/1 LG,Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--c)}
+td small{display:block;font-size:19px;color:#a38e75;margin-top:4px}
+</style>
+
+<section id="how-it-works">
+  <h1>How Model Radar works</h1>
+  <p class="sub">Once a day it reads public pages, judges what is new against your machines, and rebuilds one page.</p>
+  <div class="row" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card"><h2>New models</h2>Hugging Face labs, quantisers and trending uploads</div>
+    <div class="card"><h2>Engines</h2>GitHub releases of llama.cpp, vLLM, SGLang and more</div>
+    <div class="card"><h2>Benchmarks</h2>BenchLM, LLM Stats, MTEB, Artificial Analysis</div>
+    <div class="card"><h2>Recipes</h2>Measured speeds from RigBase, SparkBench, GPUwerk, GitHub</div>
+  </div>
+  <svg width="1184" height="56"><path d="M141 0v18M442 0v18M742 0v18M1043 0v18M141 18H1043M592 18v28M584 40l8 12 8-12" stroke="#ffb21e" stroke-width="2.5" fill="none"/></svg>
+  <div class="card hot" style="padding:26px 24px 24px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><h2 style="font-size:36px;margin:0">The daily run</h2><span class="tag">on your computer</span></div>
+    <div class="row" style="grid-template-columns:repeat(4,1fr);gap:26px">
+      <div class="step"><div class="n">1</div><b>Collect</b><br>Read the sources. Remember what was seen before.</div>
+      <div class="step"><div class="n b">2</div><b>Fit</b><br>Which build fits which of your machines, and at what quality?</div>
+      <div class="step"><div class="n b">3</div><b>Judge</b><br>Is it better than the model you run there now?</div>
+      <div class="step"><div class="n">4</div><b>Suggest</b><br>At most 2 models a day and 5 a week, each with a reason.</div>
+    </div>
+    <div style="margin-top:24px;border-top:1.5px dashed rgba(120,198,255,.45);padding-top:18px;color:#d9c6ad"><span style="font:400 27px/1 LG,Impact;letter-spacing:.05em;text-transform:uppercase;color:#78c6ff;margin-right:14px">Your settings</span>Your machines, their memory, and the model each one runs today. Steps 2 and 3 use these.</div>
+  </div>
+  <svg width="1184" height="56"><path d="M592 0v24M141 24H1043M141 24v22M134 40l7 11 7-11M442 24v22M435 40l7 11 7-11M742 24v22M735 40l7 11 7-11M1043 24v22M1036 40l7 11 7-11" stroke="#ffb21e" stroke-width="2.5" fill="none"/></svg>
+  <div class="row" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card"><h2>The page</h2>In Hermes Desktop, the web app, or any browser</div>
+    <div class="card"><h2>Chat</h2>Two read-only tools for Hermes chats, phone included</div>
+    <div class="card"><h2>Commands</h2>Status, machines and settings from the terminal</div>
+    <div class="card"><h2>Other agents</h2>The same two tools over MCP for Claude Code and Codex</div>
+  </div>
+</section>
+
+<section id="judging">
+  <h1>How a model gets its verdict</h1>
+  <p class="sub">Every new upload goes through the same three questions, for each of your machines.</p>
+  <div class="row" style="grid-template-columns:1fr 44px 1fr 44px 1fr;gap:0;align-items:stretch">
+    <div class="card"><div class="n">1</div><b>Can it run here?</b><br>The format suits your hardware, and a build fits in memory without losing too much quality.</div>
+    <div style="display:grid;place-items:center"><svg width="34" height="24"><path d="M2 12h24M20 4l10 8-10 8" stroke="#ffb21e" stroke-width="3" fill="none"/></svg></div>
+    <div class="card"><div class="n">2</div><b>Is it better?</b><br>Compared with the model that machine runs now, on the same tests, source by source.</div>
+    <div style="display:grid;place-items:center"><svg width="34" height="24"><path d="M2 12h24M20 4l10 8-10 8" stroke="#ffb21e" stroke-width="3" fill="none"/></svg></div>
+    <div class="card"><div class="n">3</div><b>Any reason to hold it?</b><br>Non-commercial licence, access request, unsafe file type, or only part of a model.</div>
+  </div>
+  <h2 style="margin:34px 0 6px;font-size:36px">What the evidence earns</h2>
+  <table>
+    <tr style="--c:#ffd76a"><td><b>Ahead on two or more independent benchmark sources</b></td><td><span class="v">Confirmed</span></td></tr>
+    <tr style="--c:#ffb21e"><td><b>Ahead on one independent source</b></td><td><span class="v">Worth testing</span><small>labelled "not confirmed"</small></td></tr>
+    <tr style="--c:#ffb21e"><td><b>Ahead only on numbers its maker published</b></td><td><span class="v">Worth testing</span><small>labelled as a claim, like for like only</small></td></tr>
+    <tr style="--c:#ffb21e"><td><b>No scores yet, but a big lab release or very popular</b></td><td><span class="v">Worth testing</span><small>labelled "no benchmark yet"</small></td></tr>
+    <tr style="--c:#ff7849"><td><b>Sources disagree, or question 3 found something</b></td><td><span class="v">Watching</span><small>the reason is shown</small></td></tr>
+    <tr style="--c:#8a7a68"><td><b>Does not fit, or little sign that anyone uses it</b></td><td><span class="v" style="color:#a38e75">Ignored</span><small>still listed, with the reason</small></td></tr>
+  </table>
+</section>

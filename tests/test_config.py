@@ -39,7 +39,7 @@ class ConfigGuardTests(unittest.TestCase):
         self.assertEqual(slots["rig-aux"]["live"], {"url": "http://127.0.0.1:8095/v1/models", "id": "aux-model"})
 
     def test_spark_1_is_checked_with_the_key_hermes_uses_for_it(self):
-        """Sahil 18/12 (5 = yes): Spark 1 asks for a key; use the one Hermes's 127.0.0.1:8093 provider names."""
+        """A server that asks for a key gets the one its settings name."""
         swarm = {s["id"]: s for s in real_config()[1]}["swarm"]
         self.assertEqual(swarm["live"].get("key_env"), "EXAMPLE_SERVER_API_KEY")
 

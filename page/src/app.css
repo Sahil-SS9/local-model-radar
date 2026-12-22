@@ -1,4 +1,4 @@
-/* Model Radar console prototype. Three looks (data-look) x two modes (data-mode), one component set. */
+/* Model Radar page. Three looks (data-look) x two modes (data-mode), one component set. */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -17,7 +17,7 @@ a{color:inherit;text-decoration:none}
   --side:228px;--top:58px;--gap:14px;--pad:18px;--ease:cubic-bezier(.2,.8,.2,1);--dur:420ms}
 html[data-look="instrument"]{--font-display:"League Gothic",Impact,sans-serif;--font-ui:"Geist",system-ui,sans-serif;--font-data:"JetBrains Mono",ui-monospace,monospace;
   --display-case:uppercase;--display-track:.045em;--display-weight:400;--display-scale:1.32;--radius:3px;--radius-sm:2px;--ease:cubic-bezier(.3,.7,.1,1)}
-/* Instrument look: one structure, three inks (Sahil 18/12: no green). */
+/* Instrument look: one structure, three inks. */
 html[data-look="instrument"][data-ink="amber"][data-mode="dark"]{--bg:#0a0705;--bg2:#0e0a07;--surface:rgba(19,13,9,.9);--surface-2:rgba(28,19,12,.93);--line:rgba(255,176,72,.11);--line-2:rgba(255,176,72,.25);
   --text:#f7ecdd;--text-2:#d9c6ad;--muted:#a38e75;--accent:#ffb21e;--accent-2:#ff6b3d;--on-accent:#1c1000;--glow:0 0 18px rgba(255,178,30,.3);
   --st-current:#78c6ff;--st-test:#ffd76a;--st-watch:#ff7849;--st-drop:#c9a0ff;--st-ignore:#6d6153;--st-alert:#ff4d6d;--ink1:#ffb21e;--ink2:#3a2108;--ink3:#ff6b3d;--shadow:0 1px 0 rgba(255,210,150,.06) inset,0 18px 40px rgba(0,0,0,.5);
@@ -480,7 +480,7 @@ html[data-look="riso"] .enter>*{animation-name:stamp}
 @keyframes pop{from{transform:scale(0);opacity:0}}
 [data-settled] .grow,[data-settled] .pop{animation:none}
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important}
-/* ---------- round 4: wide sheet with tabs (Sahil 18/12 (e)), judged machine cards (d), media leaderboard (b) ---------- */
+/* ---------- round 4: wide sheet with tabs, judged machine cards (d), media leaderboard (b) ---------- */
 .drawer.wide{width:min(1060px,76vw);max-width:96vw}
 .wide .dh{padding:16px 22px 10px}
 .stabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none}
@@ -622,7 +622,7 @@ table.grid tr.flash td,.mbar.flash{background:color-mix(in srgb,var(--accent) 22
   .wrow .l2{display:none}.wrow{padding:5px 6px}.engcard .verdict span{display:none}.engcard .verdict{padding:5px 9px;margin-bottom:6px}
   .engline{padding:5px 8px}.engcard .subhead{margin-top:6px}}
 
-/* ---------- phone (E10 P5, Sahil 19/12): one column; the page scrolls down, never sideways. Dense tables keep their
+/* ---------- phone: one column; the page scrolls down, never sideways. Dense tables keep their
    columns and move sideways inside their own card. The side rail becomes a top bar whose menu opens the sections.
    Keep last: a phone is also a short screen, so this undoes what the block above squeezes for short desktops. ---------- */
 @media (max-width:700px){
@@ -660,7 +660,7 @@ table.grid tr.flash td,.mbar.flash{background:color-mix(in srgb,var(--accent) 22
   .panel>.hd>:is(.r,.count-pill){grid-column:2;grid-row:1;justify-self:end}
   .panel>.hd>:not(h2):not(.r):not(.count-pill){grid-column:1/-1}
   .panel>.hd>.cap{white-space:normal;overflow:visible;text-overflow:clip}
-  /* every option stays visible (Sahil's rule): chip rows wrap instead of running off the edge; a wrapped segmented
+  /* every option stays visible: chip rows wrap instead of running off the edge; a wrapped segmented
      control marks its choice directly, as its sliding marker only follows one row */
   .typebar .types,.toolbar .seg{flex-wrap:wrap}
   .toolbar .seg .seg-mark{display:none}

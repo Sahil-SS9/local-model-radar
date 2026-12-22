@@ -1,4 +1,4 @@
-"""X posts for the radar come from the X scout's own output (Sahil 19/12: "X needs to be enabled").
+"""X posts for the radar come from the X scout's own output.
 
 The X scraper is a pinned build of Hermes's repo, checked daily for drift, so the radar never changes it. Instead the
 scout's saved posts (content_engine/data/x_scout_candidates.json, rewritten on every scout run) are copied into the

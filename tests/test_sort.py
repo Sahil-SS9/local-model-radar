@@ -24,14 +24,14 @@ def run(item, **kw):
 
 class SortTests(unittest.TestCase):
     def test_new_lab_release_under_the_traction_threshold_is_watched(self):
-        """G4: a watched lab release needs >=100 likes (or a qualifying win) to fast-forward; below that it is watch."""
+        """A watched lab release needs >=100 likes (or a qualifying win) to fast-forward; below that it is watch."""
         r = run(model(id="Qwen/Qwen4-14B", params=14_000_000_000))
         self.assertEqual(r["disposition"], "watch")
         self.assertIn("rig-main", r["slots"])
         self.assertIn("swarm", r["slots"])
 
     def test_new_lab_release_with_traction_is_worth_testing_never_alert_without_a_confirmed_win(self):
-        """G1/G4: a no-score lab release is at most test; only a confirmed independent win retains an alert."""
+        """A no-score lab release is at most test; only a confirmed independent win retains an alert."""
         r = run(model(id="Qwen/Qwen4-14B", params=14_000_000_000, likes=300))
         self.assertEqual(r["disposition"], "test")
         self.assertIn("reputation", r["flags"])
@@ -41,7 +41,7 @@ class SortTests(unittest.TestCase):
                                  {"label": "BF16", "gb": 70.0}], "has_safe": False, "has_pickle": False, "has_gguf": True}
         r = run(model(id="unsloth/Qwen4-35B-A3B-GGUF", pipeline_tag="image-text-to-text",
                       base_models=["Qwen/Qwen4-35B-A3B"], base_relation="quantized", likes=40), variants=variants)
-        self.assertEqual(r["disposition"], "watch")  # G1: same family is not a win; ordinary variants stay discoverable
+        self.assertEqual(r["disposition"], "watch")  # Same family is not a win; ordinary variants stay discoverable
         self.assertEqual(r["fit"]["rig_single"], "Q3_K_M (16.5 GB)")
         self.assertEqual(r["fit"]["spark"], "BF16 (70.0 GB)")
         self.assertIn("swarm", r["slots"])
@@ -89,7 +89,7 @@ class SortTests(unittest.TestCase):
         popular = run(model(id="someone/Qwen4-35B-A3B-tune2", params=35_000_000_000, base_models=["Qwen/Qwen4-35B-A3B"],
                             base_relation="finetune", likes=25))
         self.assertEqual(quiet["disposition"], "ignore")
-        self.assertEqual(popular["disposition"], "watch")  # G1: a same-family variant is no longer an automatic test
+        self.assertEqual(popular["disposition"], "watch")  # A same-family variant is no longer an automatic test
 
     def test_downloads_without_likes_are_not_traction(self):
         r = run(model(id="Bozo/Huihui-Qwen4-35B-A3B-abliterated-GGUF", params=35_000_000_000,
@@ -185,12 +185,12 @@ class SortTests(unittest.TestCase):
         self.assertIn("no-benchmark", r["flags"])
 
     def test_a_community_creator_is_a_discovery_signal_only(self):
-        """G4: creators and trusted referrals are discovery signals, not an unconditional test."""
+        """Creators and trusted referrals are discovery signals, not an unconditional test."""
         r = run(model(id="AtomicChat/New-30B-Uncensored", params=30_000_000_000, likes=5, downloads=50))
         self.assertEqual(r["disposition"], "watch")
 
     def test_strong_traction_fast_forwards_an_unknown_creator(self):
-        """G4: strong traction = >=500 likes OR (>=100,000 downloads AND >=200 likes)."""
+        """Strong traction = >=500 likes OR (>=100,000 downloads AND >=200 likes)."""
         r = run(model(id="someone/New-30B", params=30_000_000_000, likes=600, downloads=500))
         self.assertEqual(r["disposition"], "test")
         self.assertIn("traction", r["flags"])
@@ -338,7 +338,7 @@ class SortTests(unittest.TestCase):
 
 
 class MeasuredQualityTests(unittest.TestCase):
-    """R1 G3: a measured top-1 applies only to its exact build and quant; otherwise the prior is an estimate."""
+    """A measured top-1 applies only to its exact build and quant; otherwise the prior is an estimate."""
 
     def _cfg(self, claims):
         cfg = copy.deepcopy(CFG)
@@ -391,7 +391,7 @@ class MeasuredQualityTests(unittest.TestCase):
 
 
 class DiscoveryThresholdTests(unittest.TestCase):
-    """R1 G4: thresholds live in radar.json; exact publisher ids; a comparison blocks the fast-forward."""
+    """Thresholds live in radar.json; exact publisher ids; a comparison blocks the fast-forward."""
 
     def _board(self, value):
         from model_radar.scores import Scoreboard

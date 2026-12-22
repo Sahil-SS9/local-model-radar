@@ -572,7 +572,7 @@ class KeepDuringADeletingStepTests(StateBase):
 
 
 class SmallRound2Tests(unittest.TestCase):
-    """The round-2 P2s that code can show. R2-P2-1's credential rule and R2-P2-6's OFF wording are judged in text."""
+    """Smaller review findings that code can show."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

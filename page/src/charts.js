@@ -1,4 +1,4 @@
-/* Chart kit: SVG charts whose fills follow the look (dither cells, halftone dots or gradients). Prototype code. */
+/* Chart kit: SVG charts whose fills follow the look (dither cells, halftone dots or gradients). */
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (parent) parent.appendChild(n); return n; };

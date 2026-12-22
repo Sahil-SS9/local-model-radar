@@ -1,4 +1,4 @@
-"""R1 G2: structured claims — validation, matched-control comparison, and promotion through classify_model."""
+"""Structured claims — validation, matched-control comparison, and promotion through classify_model."""
 import json
 import tempfile
 import unittest

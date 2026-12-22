@@ -13,9 +13,9 @@ class ConfigError(Exception):
 
 
 def validate(cfg, slots, watch):
-    """Refuse any config that would let the radar test or download (Sahil, 17/12/26: reporting only)."""
+    """Refuse any config that would let the radar test or download."""
     if cfg.get("testing", {}).get("enabled") is not False:
-        raise ConfigError("testing must stay disabled: the radar is reporting-only until Sahil enables testing")
+        raise ConfigError("testing must stay disabled: the radar is reporting-only until you switch testing on")
     if cfg.get("downloads", {}).get("enabled") is not False:
         raise ConfigError("downloads must stay disabled: the radar reads metadata only")
     boxes = cfg.get("boxes") or {}

@@ -1,7 +1,7 @@
-"""Once-a-day run for the scheduler (Sahil 18/12/2026: once per day, reporting only, nothing posted anywhere).
+"""Once-a-day run for the scheduler.
 
 One named operation: run the radar into its state folder, build the review page from that run, check the page,
-then copy it into the review folder Sahil opens. Nothing is sent, posted, downloaded or switched. If any step
+then copy it into the page folder. Nothing is sent, posted, downloaded or switched. If any step
 fails, the review folder keeps the last good page, daily-status.json records the failed step, and the exit code
 is non-zero so the scheduler records the failure too.
 """
@@ -20,7 +20,7 @@ from model_radar.hostenv import child_env
 from model_radar import surface
 from model_radar.config import ROOT
 
-BUILDER = ROOT / "prototypes" / "console" / "build_console.py"
+BUILDER = ROOT / "page" / "build_console.py"
 REQUIRED = ("index.html", "app.js", "app.css", "data.js")
 ERROR_LINE = re.compile(r"(?:\w+\.)*\w*(?:Error|Exception)\b")
 

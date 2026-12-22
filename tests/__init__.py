@@ -10,7 +10,7 @@ if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
 # No test may ever reach the live Hermes home: settings saves edit the daily cron job through `hermes cron edit`
-# (E10 P5), so every test run gets its own throwaway Hermes home, and `hermes` on PATH is a stub that records calls
+#, so every test run gets its own throwaway Hermes home, and `hermes` on PATH is a stub that records calls
 # instead of running anything.
 _HOME = tempfile.mkdtemp(prefix="model-radar-tests-hermes-")
 atexit.register(shutil.rmtree, _HOME, ignore_errors=True)

@@ -1,4 +1,4 @@
-"""The daily run as a Hermes routine (E10 P5): the plugin keeps the cron job "Model Radar daily" in step with its
+"""The daily run as a Hermes routine: the plugin keeps the cron job "Model Radar daily" in step with its
 settings. The daily time sets the job's schedule; "alert my phone" sends its summary to the Hermes Mobile app (cron's
 push delivery). Changes go through `hermes cron edit`; the plugin only ever reads the job file."""
 import json

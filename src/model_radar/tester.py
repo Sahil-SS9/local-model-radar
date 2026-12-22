@@ -1,4 +1,4 @@
-"""The real test engine for Model Radar testing (E10 P4).
+"""The real test engine for Model Radar testing.
 
 - Downloads: the file (or split files) of the quant that fits, from Hugging Face, into its own folder under the
   downloads folder; resumable (.part + Range), streamed to disk, disk space checked first, stop honoured mid-file.

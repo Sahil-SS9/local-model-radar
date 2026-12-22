@@ -1,5 +1,4 @@
-"""Recipes and measured speeds from more places than Mia's AI Lab (Sahil 18/12: "the current recipes only really
-pull from Miaai-labs").
+"""Recipes and measured speeds from more places than Mia's AI Lab.
 
 Each source turns into recipe items of one shape: model, engine, hardware box, quant, measured tok/s where the
 source gives one, a link, and the date where known. The pipeline runs each source on its own, so one failing

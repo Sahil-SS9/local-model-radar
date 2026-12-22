@@ -1,6 +1,6 @@
 """Published claims: structured numbers a model card, recipe or engine reports about itself.
 
-R1 G2: a claim is evidence for its stated metric only. Records are validated strictly and kept apart from the
+A claim is evidence for its stated metric only. Records are validated strictly and kept apart from the
 independent leaderboard (the Scoreboard refuses claim sources). A claim can support a provisional promotion
 only against an explicitly matched control (same metric, version, units, direction, purpose and, for serving,
 same hardware, workload, measure, streams and context). No match or no defined margin -> evidence only. Claims

@@ -1,4 +1,4 @@
-"""R1 G5 + round-2 add-on: opportunity grouping, weekly budget, daily pace and proven-first (pure functions)."""
+"""Opportunity grouping, weekly budget, daily pace and proven-first (pure functions)."""
 import hashlib
 import json
 from datetime import datetime

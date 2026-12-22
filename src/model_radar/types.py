@@ -1,5 +1,4 @@
-"""Model types for filtering (Sahil 18/12: "clearly filter and switch between model type i.e. image, video,
-classifiers, llm model etc").
+"""Model types for filtering.
 
 Order of evidence: a guard/router name, then the Hugging Face task, then tags, then the model's own name, then its
 base model's name. Untagged quants of language models are the common case, so size-and-format names fall back to

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prototypes"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "page"))
 import build_data
 from model_radar import engines, plugin_cli, recipes, settings
 from model_radar.config import load_config

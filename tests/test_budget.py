@@ -1,4 +1,4 @@
-"""R1 G5: weekly recommendation budget, opportunity grouping and the suggestion ledger."""
+"""Weekly recommendation budget, opportunity grouping and the suggestion ledger."""
 import unittest
 
 from model_radar import budget

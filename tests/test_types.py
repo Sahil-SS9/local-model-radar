@@ -4,7 +4,7 @@ from model_radar.types import TYPES, model_type
 
 
 class ModelTypeTests(unittest.TestCase):
-    """Sahil 18/12: "clearly filter and switch between model type i.e. image, video, classifiers, llm model"."""
+    """Filtering by model type: language, image, video, voice, classifiers."""
 
     def t(self, **item):
         item.setdefault("id", "lab/model")

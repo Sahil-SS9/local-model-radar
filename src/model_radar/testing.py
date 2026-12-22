@@ -1,4 +1,4 @@
-"""Model Radar testing (E10 P4; Sahil 18/12 c, decided (2), 19/12 yes).
+"""Model Radar testing.
 
 Off by default. Switched on and off only through switch(), never by a general settings save: turning it off while a
 test runs asks first (stop now / stop when this test finishes / close without applying). A test, one step per tick():

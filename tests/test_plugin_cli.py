@@ -1,4 +1,4 @@
-"""`hermes model-radar ...`: the same settings and status from the command line (CLI parity, E10 P2). Every change
+"""`hermes model-radar ...`: the same settings and status from the command line . Every change
 goes through the same rules as the plugin page."""
 import io
 import json

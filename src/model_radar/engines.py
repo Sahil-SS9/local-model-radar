@@ -1,9 +1,5 @@
 """Inference engines: what each machine runs, what else exists, and recipe evidence to weigh them up.
 
-Sahil 18/12: "while its good to get visibility of newer versions, should we also have visibility of others which
-arent being used which may need to be considered and weighed up to whether we should be considering other
-inference engines for better performance".
-
 Speeds from different setups are not like-for-like (quant, speculative decoding, context): a faster engine is a
 reason to look, never a verdict. Every number keeps its quant, decoding setting and source link.
 """

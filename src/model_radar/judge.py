@@ -1,4 +1,4 @@
-"""Judging helpers for the machine cards (Sahil 18/12: speed, quality and context must be judged clearly).
+"""Judging helpers for the machine cards.
 
 - model_info: a model's real size (safetensors parameter count) and the longest context its config allows.
 - live_check: what each machine's server says it is serving now, against the machine list.

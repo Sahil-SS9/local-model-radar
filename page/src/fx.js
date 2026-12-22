@@ -1,5 +1,5 @@
 /* Background shaders: one per look, printed through the look's own inks. Pauses when hidden; one still frame
-   under reduced motion. Instrument and Riso draw at half resolution with crisp cells. Prototype code. */
+   under reduced motion. Instrument and Riso draw at half resolution with crisp cells. */
 (() => {
   const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const HEAD = `precision highp float;uniform vec2 uRes;uniform float uTime;uniform vec2 uMouse;uniform vec3 uInk1,uInk2,uInk3,uBg;uniform float uLight;

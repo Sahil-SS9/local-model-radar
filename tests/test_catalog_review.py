@@ -120,7 +120,7 @@ class ChildEnvironment(unittest.TestCase):
         """Class check: every subprocess call in the engine and the page builder names its environment."""
         import re
         missing = []
-        for path in [*sorted((ROOT / "src" / "model_radar").glob("*.py")), ROOT / "prototypes" / "console" /
+        for path in [*sorted((ROOT / "src" / "model_radar").glob("*.py")), ROOT / "page" /
                      "build_console.py"]:
             text = path.read_text()
             for m in re.finditer(r"(subprocess\.(?:run|Popen|call|check_output|check_call)|self\.popen|run)\(", text):
@@ -243,7 +243,7 @@ class OutsideLinks(unittest.TestCase):
         self.assertEqual(net.web_url("HTTP://Example.com/a"), "HTTP://Example.com/a")
 
     def test_page_data_carries_only_web_links(self):
-        sys.path.insert(0, str(ROOT / "prototypes" / "console"))
+        sys.path.insert(0, str(ROOT / "page"))
         try:
             import build_console_data as b
         finally:
@@ -260,7 +260,7 @@ class OutsideLinks(unittest.TestCase):
 
     def test_every_page_link_goes_through_the_web_url_check(self):
         import re
-        app = (ROOT / "prototypes" / "console" / "src" / "app.js").read_text()
+        app = (ROOT / "page" / "src" / "app.js").read_text()
         raw = re.findall(r'href="\$\{esc\((?!webUrl\()', app)
         self.assertEqual(raw, [], "every href built from data must pass webUrl()")
         self.assertNotRegex(app, r"window\.open\((?!webUrl\()")

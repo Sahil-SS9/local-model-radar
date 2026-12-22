@@ -44,7 +44,7 @@ def built_fixture(out, custom=False):
             s['boxes']['my-mac'] = dict(label='MacBook Pro 16 GB', usable_gb=16, weights_gb=12, kind='apple')
             s['machines']['mac'] = dict(label='Desk Mac', box='my-mac', modality='llm', purposes={'overall': 1.0})
             (fixture.state / 'settings.json').write_text(json.dumps(s))
-        builder = fixtures._load(fixtures.PROTOTYPES / 'console' / 'build_console_data.py', 'phase8_page_fixture')
+        builder = fixtures._load(fixtures.PAGE / 'build_console_data.py', 'phase8_page_fixture')
         builder.main(str(fixture.state), str(out / 'data.js'))
     finally:
         fixture.tearDown()

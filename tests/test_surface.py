@@ -1,4 +1,4 @@
-"""What the Hermes plugin shows (E10, Sahil 18/12): the radar page as one document that travels through the plugin's
+"""What the Hermes plugin shows : the radar page as one document that travels through the plugin's
 own authenticated backend (so it works in Desktop, the web app and a phone browser alike), and the plain summary the
 agent tools and the plugin read."""
 import base64

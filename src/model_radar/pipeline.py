@@ -166,7 +166,7 @@ def _merge_prior_caps(old, result):
 
 def _regrade_rows(ledger, cfg, slots, watch, board, best_known, proven, claim_rows, now_ts, since,
                   base_params_fn=None, extra_families=None, evidence_ready=True):
-    """R1 review fix 3 + round-2 fix 1/3: re-judge rows without writing anything.
+    """Re-judge rows without writing anything.
 
     Regrades: every stored test/alert row (any age), current-window watch and low-signal ignore rows, and rows
     whose family has a current opportunity. Uses the same stored base-parameter evidence as the recheck path;
@@ -200,7 +200,7 @@ def _regrade_rows(ledger, cfg, slots, watch, board, best_known, proven, claim_ro
         result = _merge_prior_caps(old, result)
         if disp == "ignore" and "size-unknown" in (result.get("flags") or []) \
                 and ORDER.get(result["disposition"], 0) > ORDER["ignore"]:
-            continue  # size evidence could not be rebuilt: keep the prior disposition (round-2 fix 1)
+            continue  # size evidence could not be rebuilt: keep the prior disposition
         if result.get("disposition") == disp and sorted(result.get("flags") or []) == sorted(old.get("flags") or []):
             continue
         result.setdefault("type", old.get("type"))
@@ -872,7 +872,7 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
         src.health.append({"source": "engines", "status": status, "count": len(catalogue),
                            "detail": f"{len(catalogue) - failed} engines read, {failed} failed"})
 
-    # Media machines, sizes, context and the live servers (Sahil 18/12 (b) and (d); audit: machine list vs servers).
+    # Media machines, sizes, context and the live servers.
     family_info, live = {}, judge.live_check(fetch, slots)
     if board:
         names, makers = {}, {}
@@ -941,7 +941,7 @@ def run_once(conf, ledger, fetch, now, out_dir, x_rows=None, inbox_path=None, si
         "engine_catalogue": engine_catalogue, "engines_untracked": evidence["untracked"],
         "family_info": family_info, "live": live, "promoted": promoted, "budget": budget_row,
         "next_up": next_up,
-        # R1 G6: three different windows/counts, labelled separately: daily changes (counts),
+        # Three different windows/counts, labelled separately: daily changes (counts),
         # page publication window (since) and the rolling seven-day issued recommendations (metrics.recs_7d).
         "windows": {"daily_changes": "counts", "page_window": "since", "rolling_7d_issued": "metrics.recs_7d"},
         "metrics": {"forwards_total": len(all_forwards), "forwards_caught": sum(1 for f in all_forwards if f["caught"]),

@@ -1,7 +1,6 @@
 /* Radar scope: this week's uploads as contacts on a sweeping scope. The scene (rings, ticks, spokes, sweep,
    trail, clutter, cursor heat) is ported from the React Bits Radar scene shader (tilt 0, analytic pixel
-   width, tone map in-pass). Contacts are drawn on a 2D layer so they can be hovered, labelled and opened.
-   Prototype code. */
+   width, tone map in-pass). Contacts are drawn on a 2D layer so they can be hovered, labelled and opened. */
 (() => {
   const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FRAG = `precision highp float;

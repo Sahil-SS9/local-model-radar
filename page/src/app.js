@@ -1,11 +1,11 @@
-/* Model Radar console prototype: state, routes, views and layers. Real data from one radar run (data.js).
-   Marks and the compare tray are kept in this browser only (preview). Prototype code. */
+/* Model Radar page: state, routes, views and layers. Real data from one radar run (data.js).
+   Marks and the compare tray are kept in this browser only . */
 (() => {
   const D = window.RADAR;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // Outside links come from scraped pages: only an http(s) address with a host and no user name or password may become
-  // a link ("#" otherwise), so a javascript: or data: link in the data can never run (catalog review, 20/12).
+  // a link ("#" otherwise), so a javascript: or data: link in the data can never run.
   const webUrl = (u) => { const s = String(u ?? "").trim(); if (!/^https?:\/\/[^\s/?#@]+/i.test(s) || /[\u0000-\u0020\u007f]/.test(s)) return "#";
     try { const p = new URL(s); return (p.protocol === "http:" || p.protocol === "https:") && !p.username && !p.password ? s : "#"; } catch { return "#"; } };
   const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -240,8 +240,8 @@
       k.addEventListener("click", () => location.hash = "#/" + to); kpis.append(k); countUp(k.querySelector(".val"), v);
       if (ser) Charts.spark(k.querySelector("svg"), ser, col, tl[tl.length - 1].partial); else { const s = k.querySelector("svg"); s.setAttribute("viewBox", "0 0 96 34"); s.innerHTML = `<rect x="2" y="14" width="92" height="8" fill="var(--line)"/><rect x="2" y="14" width="${92 * v / Math.max(1, D.recipesAll.length)}" height="8" fill="${Charts.fill(col, 0.8)}"/>`; }
     });
-    // machines: one row (Sahil: every page fits the window); a switch between language and media machines;
-    // quality, speed and context per machine (18/12 (d)); the type bar shows only its machines
+    // machines: one row; a switch between language and media machines;
+    // quality, speed and context per machine; the type bar shows only its machines
     const isMedia = (s) => s.modality && s.modality !== "llm";
     if (!S.rack) S.rack = "llm";
     const shownSlots = D.slots.filter((s) => typed ? (TYPE_SLOTS[S.type] || []).includes(s.id) : S.rack === "media" ? isMedia(s) : !isMedia(s));
@@ -641,7 +641,7 @@
   }
 
   function mediaTable(rows, prow, slot) {
-    // UX review 18/12: the Table tab showed the chart again for image, voice and other media types
+    // The Table tab showed the chart again for image, voice and other media types
     const fitOf = {};
     (prow && prow.options || []).forEach((o) => (fitOf[o.family] = o.fit));
     (prow && prow.near || []).forEach((n) => (fitOf[n.family] = n.why));
@@ -761,7 +761,7 @@
     (node.querySelector("input") || node.querySelector("button,[tabindex]") || node).focus({ preventScroll: true });
   }
   function closeTop() { const t = stack.pop(); if (!t) return; t.node.classList.remove("open"); t.s && t.s.classList.remove("open"); setTimeout(() => { t.node.remove(); t.s && t.s.remove(); }, 380); t.ret && t.ret.focus && t.ret.focus(); }
-  /* ---------- judged numbers: quality, speed, context (Sahil 18/12 (d)) ---------- */
+  /* ---------- judged numbers: quality, speed, context ---------- */
   const PLm = Object.assign({}, PL, D.purpose_labels || {});
   const UNIT = D.units || {};
   const fmtCtx = (n) => !n ? null : n >= 1048576 ? `${+(n / 1048576).toFixed(n % 1048576 ? 1 : 0)}M` : n >= 1024 ? `${Math.round(n / 1024)}K` : String(n);
@@ -825,7 +825,7 @@
       <span class="delta" title="${esc(lineTitle)}">${line}</span>${low || flag ? `<span class="flags">${low ? `<span class="pill st-ignore" title="${esc(s.low_bit_options.map((o) => famName(o.family) + " " + o.score).join(", "))}: higher scores, but they run here only below the quality floor"><i></i>${s.low_bit_options.length} only at low bits</span>` : ""}${flag}</span>` : ""}</button>`;
   }
 
-  /* ---------- wide sheet with tabs (Sahil 18/12 (e): the slide-out overlapped; more room, tabs) ---------- */
+  /* ---------- wide sheet with tabs ---------- */
   function sheet(title, sub, tabs, foot) {
     const d = h(`<aside class="drawer wide" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="dh"><div style="flex:1;min-width:0"><h3>${esc(title)}</h3><p>${sub}</p></div><button class="iconbtn" data-close aria-label="Close">${ICON.no}</button></div>
       ${tabs.length > 1 ? `<div class="stabs" role="tablist">${tabs.map((t, i) => `<button role="tab" data-tab="${t.id}" aria-selected="${i === 0}">${esc(t.label)}${t.count != null ? ` <b class="num">${t.count}</b>` : ""}</button>`).join("")}</div>` : ""}
@@ -959,7 +959,7 @@
     t.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => { S.compare = S.compare.filter((k) => k !== b.dataset.rm); store.set("compare", S.compare); tray(); }));
     $("#cmpGo").addEventListener("click", compareSheet);
   }
-  // UX review 18/12: compare knew only the language purposes, so a voice or image model came out blank
+  // Compare knew only the language purposes, so a voice or image model came out blank
   const cmpPurposes = (fs) => [...D.purposes, ...(D.media_purposes || [])].filter((p) => fs.some((f) => f.scores[p]));
   const barPct = (p, v) => Math.max(0, Math.min(100, UNIT[p] === "Elo" ? (v - 800) / 6 : v));
   function compareSheet() {
@@ -1006,7 +1006,7 @@
   }
 
   /* ---------- boot ---------- */
-  // Phone (E10 P5): the side rail is a top bar there, and the sections open from its menu button.
+  // Phone: the side rail is a top bar there, and the sections open from its menu button.
   function setNav(open) {
     document.documentElement.classList.toggle("navopen", open);
     $("#menuBtn").setAttribute("aria-expanded", String(open));
@@ -1031,7 +1031,7 @@
     document.fonts && document.fonts.ready.then(() => { placeMarker(); $$(".seg").forEach(segMark); });
     new ResizeObserver(placeMarker).observe($("#nav"));
     applyTheme(null, null, null); tray(); brandMark();
-    // Daily run (18/12): nothing is posted anywhere, so the page itself says when its data has gone stale
+    // Daily run: nothing is posted anywhere, so the page itself says when its data has gone stale
     const snap = $("#snap"), ageH = (Date.now() - Date.parse(D.generated_at)) / 36e5, stale = ageH > 30;
     snap.classList.toggle("stale", stale);
     if (stale) snap.title = "The radar runs every morning at 06:00. Data this old means the daily run has stopped: see the Model Radar job in the Hermes cron list.";

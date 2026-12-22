@@ -24,8 +24,7 @@ def recipe(engine, box, family, tok, source="recipe:rigbase", quant=None, url="h
 
 
 class EngineTests(unittest.TestCase):
-    """Sahil 18/12: "should we also have visibility of others which arent being used ... whether we should be
-    considering other inference engines for better performance"."""
+    """Engines in use, and the others worth weighing up against them."""
 
     def test_engines_in_use_come_from_what_each_machine_runs(self):
         use = en.in_use(CATALOGUE, SLOTS)

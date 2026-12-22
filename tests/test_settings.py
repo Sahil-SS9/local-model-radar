@@ -1,4 +1,4 @@
-"""Model Radar settings (E10 P2, Sahil 18/12-19/12): one validated store, read by the plugin page, the command line
+"""Model Radar settings: one validated store, read by the plugin page, the command line
 (hermes model-radar ...), the daily run and the chat tools. It lives in the plugin's own data folder, never in Hermes's
 config.yaml, and holds no secrets: a server's key is named by its environment variable and resolved through Hermes."""
 import json

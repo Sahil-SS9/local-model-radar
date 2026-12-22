@@ -1,7 +1,6 @@
-"""Assemble the console prototype into a review folder: pages, styles, scripts, data and staged OFL fonts.
+"""Assemble the Model Radar page into a folder: pages, styles, scripts, data and staged OFL fonts.
 
-Usage: python3 prototypes/console/build_console.py <state dir> <review dir>
-The previous round-1 prototypes are parked under <review dir>/v1/ so the old links keep working.
+Usage: python3 page/build_console.py <state dir> <page dir>
 """
 import hashlib
 import os
@@ -12,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from model_radar.hostenv import child_env  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -41,12 +40,6 @@ def find_font(name):
 def main(state_dir, out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    v1 = out / "v1"
-    if (out / "a-leaderboard.html").exists():  # park round 1 beside the new build
-        v1.mkdir(exist_ok=True)
-        for f in ("a-leaderboard.html", "b-slot-cockpit.html", "c-evidence-matrix.html", "index.html"):
-            if (out / f).exists():
-                shutil.move(str(out / f), str(v1 / f))
     fonts = out / "fonts"
     fonts.mkdir(exist_ok=True)
     faces = []
@@ -76,7 +69,7 @@ def main(state_dir, out_dir):
     (out / "index.html").write_text(html)
     digest = hashlib.sha256((out / "data.js").read_bytes()).hexdigest()[:12]
     print(json.dumps({"out": str(out), "build": build, "fonts": len(faces),
-                      "data_sha": digest, "v1_parked": v1.exists()}))
+                      "data_sha": digest}))
 
 
 if __name__ == "__main__":

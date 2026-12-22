@@ -1,4 +1,4 @@
-"""The real test engine (E10 P4): picks and downloads the file that fits, starts the test server from the user's launch
+"""The real test engine: picks and downloads the file that fits, starts the test server from the user's launch
 command for one test and stops it after, checks the machine's own serving server is idle, measures speed and the
 short quality set. Here everything outside is faked; audit/testing/e2e_check.py runs it for real on the CPU."""
 import json

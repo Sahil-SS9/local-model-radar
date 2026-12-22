@@ -25,7 +25,7 @@ MTEB_ROWS = {"num_rows_total": 3, "rows": [
 
 
 class MediaSourceTests(unittest.TestCase):
-    """Sahil 18/12: "a lot of it still seems unfinished i.e. image, video, embedding, text-to-speech"."""
+    """Image, video, speech and embedding scorecards."""
 
     def test_arena_lists_become_scorecards_per_purpose(self):
         fetch = FakeFetch({"media/text-to-image/models/free": AA_T2I, "media/speech-to-text/models/free": AA_STT})

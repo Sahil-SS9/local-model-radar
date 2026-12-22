@@ -177,7 +177,7 @@ def gh_person_activity(fetch, login, since):
         rel = payload.get("release") or {}
         about = " ".join(str(x) for x in (repo, payload.get("description"), rel.get("name"), rel.get("tag_name")) if x)
         if not RELEVANT.search(about):
-            continue  # people Sahil follows also ship games and tools; keep only model and inference work
+            continue  # the people you follow also ship games and tools; keep only model and inference work
         if e.get("type") == "CreateEvent" and payload.get("ref_type") == "repository" and repo:
             out[f"gh-repo:{repo}"] = {"key": f"gh-repo:{repo}", "kind": "new-repo", "source": f"github-person:{login}",
                                       "title": f"{login} created {repo}", "url": f"https://github.com/{repo}",

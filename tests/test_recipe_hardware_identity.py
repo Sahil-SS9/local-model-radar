@@ -13,7 +13,7 @@ from model_radar.ledger import Ledger
 from model_radar.pipeline import _proven, run_once
 from tests.test_hardware_daily import prepare, replies
 from tests.test_hardware_recipe_scope import payloads, shipped_fetch
-from tests.test_page_window import PROTOTYPES, _load
+from tests.test_page_window import PAGE, _load
 from tests.test_pipeline import NOW
 
 
@@ -35,7 +35,7 @@ def shipped_replay(explicit_settings=False):
         with closing(Ledger(state / 'ledger.db')) as ledger:
             run_once(conf, ledger, fetch, NOW, state / 'reports', bench_records=scores)
             proofs = _proven(ledger, conf['radar']['boxes'])
-        builder = _load(PROTOTYPES / 'console' / 'build_console_data.py', 'recipe_parity_console')
+        builder = _load(PAGE / 'build_console_data.py', 'recipe_parity_console')
         page = state / 'data.js'
         builder.main(str(state), str(page))
         return {'proofs': proofs, 'page_sha256': hashlib.sha256(page.read_bytes()).hexdigest(),
@@ -95,7 +95,7 @@ class RecipeHardwareIdentityTests(unittest.TestCase):
         return fresh, family, recipe, data, run
 
     def build_page(self):
-        builder = _load(PROTOTYPES / 'console' / 'build_console_data.py', 'recipe_identity_console')
+        builder = _load(PAGE / 'build_console_data.py', 'recipe_identity_console')
         builder.main(str(self.root), str(self.root / 'data.js'))
         return surface.read_data(self.root)
 

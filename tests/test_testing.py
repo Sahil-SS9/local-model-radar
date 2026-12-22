@@ -1,4 +1,4 @@
-"""Testing (E10 P4; Sahil 18/12 c, decided (2), 19/12 yes): a switch that is off by default and has its own door.
+"""Testing: a switch that is off by default and has its own door.
 
 Turning it off while a test runs asks: stop now, stop when this test finishes, or close without applying. A test is
 download, measure speed, short quality check against what the machine runs now (or speed only, or the full set). Tests

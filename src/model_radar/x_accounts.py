@@ -1,5 +1,4 @@
-"""X accounts: checked through X's public embed lookup (publish.x.com/oembed), the public service Sahil's X tools
-already use. No login, no browser, nothing on the user's X account, no paid or official API.
+"""X accounts: checked through X's public embed lookup (publish.x.com/oembed). No login, no browser, nothing on the user's X account, no paid or official API.
 
 A made-up account is refused when it is added; when X cannot be reached the account is kept as "not checked yet" and
 the daily run checks it again. Results are kept beside the settings (x_accounts.json), so the settings page, the

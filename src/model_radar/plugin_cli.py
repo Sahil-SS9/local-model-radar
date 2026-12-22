@@ -1,5 +1,5 @@
 """`hermes model-radar ...`: Model Radar's status and settings from the command line, through the same checks as the
-plugin's settings page (Sahil: CLI and TUI parity). Hermes calls setup() to build the command and handle() to run it;
+plugin's settings page. Hermes calls setup() to build the command and handle() to run it;
 run() is the same thing for tests and rehearsals.
 """
 import argparse

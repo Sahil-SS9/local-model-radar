@@ -53,7 +53,7 @@ GITHUB = {"items": [
 
 
 class ParserTests(unittest.TestCase):
-    """Sahil 18/12: "the current recipes only really pull from Miaai-labs"."""
+    """Recipes come from several sites, not one."""
 
     def test_engine_names_are_canonical(self):
         self.assertEqual(rc.engine_of("vLLM 0.26.1 nightly, forum harness"), "vLLM")

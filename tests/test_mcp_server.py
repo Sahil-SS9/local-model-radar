@@ -654,15 +654,14 @@ class NoHermesNoNetworkNoWritesTests(ServerCase):
 
 
 def readme_section():
-    text = (ROOT / "README.md").read_text()
-    match = re.search(r"^## Use it without Hermes\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return match.group(1) if match else ""
+    """The guide for running without Hermes."""
+    return (ROOT / "docs" / "standalone.md").read_text()
 
 
 class ReadmeTests(unittest.TestCase):
     def test_the_section_exists_and_covers_every_required_topic(self):
         section = readme_section()
-        self.assertTrue(section, "README.md needs a '## Use it without Hermes' section")
+        self.assertTrue(section, "docs/standalone.md is missing or empty")
         for needle in ("python3 -m model_radar", "run", "daily --publish", "RADAR_STATE_DIR", "cron", "systemd",
                        "settings.json", "machines", "boxes", "sources", "RADAR_X_ROWS", "x_rows_path", "created_at",
                        "author", "links", "Hermes-only", "python3 -m model_radar.mcp_server", "MODEL_RADAR_DATA_DIR",
@@ -671,7 +670,7 @@ class ReadmeTests(unittest.TestCase):
 
     def test_the_section_names_no_real_host_user_or_home_path(self):
         section = readme_section()
-        self.assertTrue(section, "README.md needs a '## Use it without Hermes' section")
+        self.assertTrue(section, "docs/standalone.md is missing or empty")
         for private in ("/home/", "ts.net", "kensei", "sahil", "Sahil", "100.", "spark-", "~/.hermes", "/Users/"):
             self.assertNotIn(private, section, private)
 

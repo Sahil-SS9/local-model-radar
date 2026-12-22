@@ -127,7 +127,7 @@ PANEL = [("Frontier A", 64, 94.0), ("Frontier B", 60, 89.5), ("Open C", 50, 81.0
 
 
 class CalibratedScoreTests(unittest.TestCase):
-    """Sahil 18/12: "we need to refine the scoring because it doesnt look correct". Faults found in the audit."""
+    """Scoring faults found in an audit."""
 
     def panel(self, extra=()):
         recs = []

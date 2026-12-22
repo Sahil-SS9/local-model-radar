@@ -19,7 +19,7 @@ def rec(source, sub, purpose, name, value, lower=False):
 
 
 class ContextTests(unittest.TestCase):
-    """Sahil 18/12 (d): "speed/quality and context size don't seem to be prominently judged"."""
+    """Speed, quality and context are each judged."""
 
     def test_max_context_reads_text_config_and_rope_scaling(self):
         self.assertEqual(judge.max_context({"text_config": {"max_position_embeddings": 1_048_576}}), 1_048_576)

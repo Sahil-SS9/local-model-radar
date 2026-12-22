@@ -1,4 +1,4 @@
-"""The plugin's backend (E10): dashboard/plugin_api.py, loaded the way the gateway loads it (a file, imported on its
+"""The plugin's backend: dashboard/plugin_api.py, loaded the way the gateway loads it (a file, imported on its
 own, its router mounted under /api/plugins/model-radar/). Desktop and the web app reach it only through ctx.rest."""
 import base64
 import importlib.util
@@ -83,7 +83,7 @@ class PluginApiTests(unittest.TestCase):
             self.assertIn(needed, loader)
         self.assertNotRegex(loader, r"\b(?:src|href)\s*=")  # nothing fetched from anywhere
 
-    # ---- settings (E10 P2) ----
+    # ---- settings ----
 
     def settings_file(self):
         return Path(self.tmp.name) / "state" / "settings.json"
@@ -156,7 +156,7 @@ class PluginApiTests(unittest.TestCase):
             self.assertEqual(reset['choices']['hardware_sizes'], hardware)
 
     def test_the_testing_switch_cannot_be_flipped_by_a_general_save(self):
-        """Turning testing off while a test runs must ask first (Sahil 18/12 c), so it has its own door (P4)."""
+        """Turning testing off while a test runs must ask first, so it has its own door (P4)."""
         s = self.client.get("/api/plugins/model-radar/settings").json()["settings"]
         s["testing"]["enabled"] = True
         out = self.client.put("/api/plugins/model-radar/settings", json=s).json()
@@ -169,7 +169,7 @@ class PluginApiTests(unittest.TestCase):
         self.assertEqual(out.status_code, 200)
         self.assertFalse(out.json()["ok"])
 
-    # ---- X (E10 P3) ----
+    # ---- X ----
 
     def test_adding_an_x_account_asks_x_once_and_keeps_the_answer(self):
         from model_radar.net import FetchError
@@ -196,7 +196,7 @@ class PluginApiTests(unittest.TestCase):
         out = self.client.get("/api/plugins/model-radar/settings").json()["choices"]["x_posts"]
         self.assertEqual(out["posts"], 2)
 
-    # ---- testing (E10 P4) ----
+    # ---- testing ----
 
     def configure_testing(self):
         s = self.client.get("/api/plugins/model-radar/settings").json()["settings"]
@@ -239,7 +239,7 @@ class PluginApiTests(unittest.TestCase):
         self.assertTrue(self.client.post("/api/plugins/model-radar/testing/keep", json={"key": "hf:org/New-GGUF"}).json()["ok"])
         self.assertFalse(self.client.post("/api/plugins/model-radar/testing/keep", json={"key": "nope"}).json()["ok"])
 
-    # ---- the daily routine (E10 P5) ----
+    # ---- the daily routine ----
 
     def test_settings_show_the_daily_jobs_real_time(self):
         job = {"found": True, "id": "j1", "expr": "30 7 * * *", "time": "07:30", "timezone": "Europe/London",

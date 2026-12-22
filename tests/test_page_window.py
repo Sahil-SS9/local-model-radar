@@ -1,4 +1,4 @@
-"""The review page under daily runs (Sahil 18/12/2026: once a day, reporting only).
+"""The review page under daily runs.
 
 A daily run judges only what is new since the previous run, so the run's own lists hold today's changes. The page
 must show the current picture instead: every upload's latest verdict, over the radar's own look-back window.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from model_radar.ledger import Ledger
 
-PROTOTYPES = Path(__file__).resolve().parents[1] / "prototypes"
+PAGE = Path(__file__).resolve().parents[1] / "page"
 NOW = datetime(2026, 12, 19, 6, 0, tzinfo=timezone.utc)
 SINCE = NOW - timedelta(days=7)
 DAY = 86400
@@ -81,7 +81,7 @@ class DailyPageWindowTests(unittest.TestCase):
 
     def build(self):
         out = self.state / "page.json"
-        _load(PROTOTYPES / "build_data.py", "build_data_under_test").main(str(self.state), str(out))
+        _load(PAGE / "build_data.py", "build_data_under_test").main(str(self.state), str(out))
         return json.loads(out.read_text())
 
     def test_worth_testing_keeps_what_an_earlier_run_judged_inside_the_window(self):
@@ -124,7 +124,7 @@ class DailyPageWindowTests(unittest.TestCase):
     def test_the_console_lists_the_issued_older_upload_too(self):
         self.issue("old-test", days_ago=1)
         out = self.state / "data.js"
-        _load(PROTOTYPES / "console" / "build_console_data.py", "build_console_data_under_test").main(
+        _load(PAGE / "build_console_data.py", "build_console_data_under_test").main(
             str(self.state), str(out))
         raw = out.read_text()
         data = json.loads(raw[raw.index("=") + 1:].strip().rstrip(";"))
@@ -133,7 +133,7 @@ class DailyPageWindowTests(unittest.TestCase):
 
     def test_the_console_variants_use_the_same_window(self):
         out = self.state / "data.js"
-        _load(PROTOTYPES / "console" / "build_console_data.py", "build_console_data_under_test").main(
+        _load(PAGE / "build_console_data.py", "build_console_data_under_test").main(
             str(self.state), str(out))
         raw = out.read_text()
         data = json.loads(raw[raw.index("=") + 1:].strip().rstrip(";"))

@@ -1,7 +1,7 @@
-"""The daily run as a Hermes routine (E10 P5): keep the cron job "Model Radar daily" in step with the settings.
+"""The daily run as a Hermes routine: keep the cron job "Model Radar daily" in step with the settings.
 
-The daily time sets the job's schedule (in the job's own time zone, Europe/London on this rig, so it follows British
-Summer Time); "alert my phone" sends the job's summary through cron's push delivery, which the Hermes Mobile app
+The daily time sets the job's schedule (in the job's own time zone, so it follows
+daylight saving); "alert my phone" sends the job's summary through cron's push delivery, which the Hermes Mobile app
 connector turns into an Automations & Deliveries alert. Changes go through `hermes cron edit`, which owns the job
 file; the plugin only reads it. A missing job is reported, never created here (the switch-over creates it).
 """

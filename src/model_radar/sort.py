@@ -1,7 +1,7 @@
 """Rules that sort a model item into alert / test / watch / ignore.
 
-Reporting only: nothing here tests, downloads or switches anything. "test" means "worth testing when
-Sahil turns testing on", not "will be tested".
+Reporting only: nothing here tests, downloads or switches anything. "test" means "worth testing if
+you turn testing on", not "will be tested".
 """
 import re
 from datetime import datetime
@@ -91,7 +91,7 @@ def capacity_targets(slots, modality, cfg):
 
 
 def measured_retention(quality, build, bits):
-    """Measured top-1 agreement for this exact build (repo id/revision) and quant, or None (R1 G3).
+    """Measured top-1 agreement for this exact build (repo id/revision) and quant, or None.
 
     A measurement is bound to a stable artifact identity: the same build string and the same quant bits
         (nominal or effective, exactly). Unknown identity, another build, another quant, close bits or a KL-only
@@ -114,7 +114,7 @@ def measured_retention(quality, build, bits):
 
 
 def _ret(bits, params, measured):
-    """Measured quality retention when a card gives it; the bit-width prior otherwise (Sahil 20/12)."""
+    """Measured quality retention when a card gives it; the bit-width prior otherwise."""
     if measured is not None:
         got = measured(bits)
         if got is not None:
@@ -229,7 +229,7 @@ def held_cause(flags, candidates, size_unknown, disputed):
 
 
 def eligibility_ceiling(cfg, flags, candidates, size_unknown):
-    """G1: the highest disposition the eligibility facts allow. Facts only, never parsed from reason text."""
+    """The highest disposition the eligibility facts allow. Facts only, never parsed from reason text."""
     if not candidates:
         return "ignore"
     if candidates == ["pair"] or size_unknown:
@@ -448,10 +448,10 @@ def classify_model(item, cfg, slots, watch, variants=None, base_params=None, sco
     win_text = []  # the win sentence, so finish() can drop exactly it when a rule holds the upload back
 
     def finish(disposition, candidates, fit, benchmark=None, confirmed=False, recommended=None):
-        """G1: apply the eligibility ceiling, the alert rule and strip misleading flags after any cap."""
+        """Apply the eligibility ceiling, the alert rule and strip misleading flags after any cap."""
         final = _cap(disposition, eligibility_ceiling(cfg, flags, candidates, size_unknown))
         if disputed_all:
-            final = _cap(final, "watch")  # disputed evidence stays watch: nothing may promote it (G1)
+            final = _cap(final, "watch")  # disputed evidence stays watch: nothing may promote it
         if final == "alert" and not confirmed:
             final = "test"  # only a confirmed independent win may retain an otherwise eligible alert
         if ORDER[final] < ORDER["test"]:
@@ -573,7 +573,7 @@ def _win_reason(wins, detail, slots):
 
 def _slot_evidence(item, cfg, slots, board, candidates, best_known=None, base_params=None, variants=None,
                    claims=None):
-    """G1: per-slot outcomes from the scoreboard. A win is per slot; a loss drops that slot only."""
+    """Per-slot outcomes from the scoreboard. A win is per slot; a loss drops that slot only."""
     bcfg = cfg.get("benchmarks", {})
     margin = bcfg.get("margin", 3.0)
     gap = bcfg.get("one_source_gap")
@@ -590,7 +590,7 @@ def _slot_evidence(item, cfg, slots, board, candidates, best_known=None, base_pa
         if fam is not None and inc == fam:
             d["vs_current"] = "same-model"
             detail[sid] = d
-            continue  # same family is not a win: default watch unless build-specific evidence (G1)
+            continue  # same family is not a win: default watch unless build-specific evidence
         if fam is not None:
             v = board.compare(fam, inc, weights, margin, gap) if inc and weights else {"verdict": "insufficient"}
             best = (best_known or {}).get(sid)

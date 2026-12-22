@@ -1,4 +1,4 @@
-"""The plugin's agent half (E10): Hermes calls register(ctx) once; the tools answer in chat on every surface,
+"""The plugin's agent half: Hermes calls register(ctx) once; the tools answer in chat on every surface,
 including Hermes Mobile, which shares the gateway's chats but shows no plugin screens."""
 import json
 import os
@@ -70,7 +70,7 @@ class RegisterTests(unittest.TestCase):
             self.assertIn(f"'{name}'", desktop)
             self.assertIn(f'"{name}"', loader)
         self.assertIn("'model-radar:open'", desktop)
-        app = (ROOT / "prototypes" / "console" / "src" / "app.js").read_text()
+        app = (ROOT / "page" / "src" / "app.js").read_text()
         self.assertIn('"model-radar:open"', app)  # the radar asks the plugin to open web links
 
 

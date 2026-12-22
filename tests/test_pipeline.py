@@ -246,7 +246,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([o["family"] for o in swarm.get("low_bit_options") or []], ["huge-900b"])
 
     def test_media_machines_context_and_live_servers_reach_the_run(self):
-        """Sahil 18/12 (b, d): media machines judged per purpose; sizes and context recorded; the machine list
+        """Media machines judged per purpose; sizes and context recorded; the machine list
         checked against what the servers say."""
         recs = [{"source": "artificial-analysis", "sub": "text-to-speech", "purpose": "tts", "name": n, "value": v,
                  "lower_better": False, "creator": c} for n, v, c in
@@ -280,7 +280,7 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue((self.dir / "model-info.json").exists() and (self.dir / "open-weights.json").exists())
 
     def test_set_aside_uploads_are_rechecked_daily_and_promoted_when_they_gain_traction(self):
-        """Sahil 18/12 (c): marking felt too strict. Uploads were judged once, on the day they appeared, before
+        """Uploads were judged once, on the day they appeared, before
         anyone could like them; 126 of this week's were set aside as 'low signal' that way."""
         fetch = make_fetch()
         stranger = dict(QUANT, id="stranger/Qwen4-35B-A3B-Q3-GGUF", likes=0, downloads=3,
@@ -302,7 +302,7 @@ class PipelineTests(unittest.TestCase):
         self.assertNotEqual(d2["disposition"], "ignore")
 
     def test_a_watched_upload_is_rejudged_each_run_and_promoted_when_traction_grows(self):
-        """20/12 + R1: a watched upload is re-judged each daily run. R1 G4: an ordinary trusted quantiser stays
+        """A watched upload is re-judged each daily run. An ordinary trusted quantiser stays
         on watch at 250 likes / 900 downloads (negative control); strong traction (>=500 likes) promotes it."""
         fetch = make_fetch()
         watched = dict(QUANT, id="unsloth/Random-12B-GGUF", likes=30, downloads=600,
@@ -331,7 +331,7 @@ class PipelineTests(unittest.TestCase):
 
 
     def test_weekly_recommendation_budget_groups_and_caps_new_suggestions(self):
-        """R1 G5: at most five new recommendations a week; six winning families -> five issued, one queued."""
+        """At most five new recommendations a week; six winning families -> five issued, one queued."""
         fetch = make_fetch()
         six = [dict(LAB, id=f"Qwen/Qwen4-{n}B", safetensors={"total": n * 1_000_000_000})
                for n in (20, 21, 22, 23, 24, 25)]
@@ -359,7 +359,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(run2["budget"]["issued_this_run"], 0)  # unchanged items never recur
 
     def test_grading_version_change_regrades_watched_rows_and_keeps_marks(self):
-        """R1 G5: on a grading-version change the stored watch/test rows are re-judged with the same grader."""
+        """On a grading-version change the stored watch/test rows are re-judged with the same grader."""
         recs = []
         for src in ("aa", "blm"):
             for p in ("agentic", "coding", "overall", "reasoning", "long_context", "instruction"):
@@ -378,7 +378,7 @@ class PipelineTests(unittest.TestCase):
 
 
     def test_issued_recommendations_and_eligible_rows_are_labelled_separately(self):
-        """R1 G6: metrics.recs_7d counts issued suggestions; eligible_7d is the old test-row count; windows labelled."""
+        """Metrics.recs_7d counts issued suggestions; eligible_7d is the old test-row count; windows labelled."""
         run = run_once(self.conf, self.ledger, make_fetch(), NOW, self.dir / "reports")
         self.assertIn("windows", run)
         self.assertEqual(run["windows"]["rolling_7d_issued"], "metrics.recs_7d")
@@ -449,7 +449,7 @@ class PipelineTests(unittest.TestCase):
 
 
     def test_regrade_keeps_size_evidence_and_does_not_promote_an_ignored_low_signal_variant(self):
-        """R1 round-2 fix 1: the regrade uses stored size evidence; no ignore -> watch on unknown size."""
+        """The regrade uses stored size evidence; no ignore -> watch on unknown size."""
         fetch = make_fetch()
         variant = dict(QUANT, id="stranger/Random-12B-GGUF", likes=0, downloads=10,
                        safetensors={"total": 12_000_000_000}, tags=["gguf", "base_model:quantized:foo/Random-12B"],
@@ -467,7 +467,7 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("size-unknown", d["flags"])
 
     def test_opportunity_key_uses_the_benchmark_family_and_prefers_the_lab_representative(self):
-        """R1 round-2 fix 2: same benchmark family = one opportunity; lab > quantiser > other; alternatives listed."""
+        """Same benchmark family = one opportunity; lab > quantiser > other; alternatives listed."""
         from model_radar.pipeline import _decide_budget
         from tests.helpers import real_config
         watch = real_config()[2]
@@ -535,7 +535,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(led.suggestions()), 1)
 
     def test_regrade_covers_stored_test_rows_outside_the_window(self):
-        """R1 round-2 fix 3: every stored test/alert row is regraded regardless of age."""
+        """Every stored test/alert row is regraded regardless of age."""
         fetch = make_fetch()
         fetch.json_routes["author=unsloth&"] = []
         fetch.json_routes["author=Qwen&"] = []
@@ -613,7 +613,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([x["key"] for x in run["x"]], ["gh-repo:vcruz305/GLM-EXL3"])
 
     def test_models_shared_in_the_nous_discord_are_judged_and_reddit_is_gone(self):
-        """Sahil 18/12 (4B): Reddit blocks this machine; a community lookup replaces it."""
+        """Models shared in a community arrive through its lookup."""
         fetch = make_fetch()
         fetch.json_routes["/api/models/someone/Shared-Model-7B"] = dict(LAB, id="someone/Shared-Model-7B", likes=1,
                                                                           downloads=10)
@@ -635,7 +635,7 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(run["counts"]["new"] > 0)
 
     def test_x_says_plainly_whether_it_is_switched_off_or_waiting_for_posts(self):
-        """E10 P2: X is a setting (Sahil 18/12)."""
+        """X is a setting."""
         off = run_once(self.conf, self.ledger, make_fetch(), NOW, self.dir / "reports")
         self.assertEqual({h["source"]: h for h in off["health"]}["x"]["status"], "off")
         self.assertIn("switched off in settings", {h["source"]: h for h in off["health"]}["x"]["detail"])
@@ -647,7 +647,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("/state/x_rows.jsonl", x["detail"])
 
     def test_x_reports_a_stale_posts_file_and_accounts_x_does_not_know(self):
-        """E10 P3: the posts file should be refreshed every few hours by the scraper; accounts are checked."""
+        """The posts file should be refreshed every few hours by the scraper; accounts are checked."""
         conf = dict(self.conf, watch=dict(self.conf["watch"], x_enabled=True))
         rows = [{"id": "9", "url": "https://x.com/ViC305/status/9", "text": "hello"}]
         run = run_once(conf, self.ledger, make_fetch(), NOW, self.dir / "reports", x_rows=rows,

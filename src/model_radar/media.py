@@ -1,5 +1,4 @@
-"""Media, speech and embedding scorecards (Sahil 18/12: "a lot of it still seems unfinished i.e. image, video,
-embedding, text-to-speech").
+"""Media, speech and embedding scorecards.
 
 - Artificial Analysis arenas (free API, credit required): image, image editing, text-to-video, image-to-video and
   text-to-speech as Elo ratings (higher is better); speech-to-text as a word error rate (lower is better).
