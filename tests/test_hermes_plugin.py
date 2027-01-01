@@ -8,12 +8,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from hermes_sdk.commands import CliCommand
+from hermes_sdk.testing import TestHost
+
 from model_radar import hermes_plugin
 from model_radar.sdk_plugin import plugin
 from tests.test_surface import make_page
-
-from hermes_sdk.commands import CliCommand
-from hermes_sdk.testing import TestHost
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -46,6 +46,7 @@ def run_cli(argv, data_dir):
     plugin's data in data_dir. Returns the exit status."""
     from hermes_sdk.commands import CliCommand
     from hermes_sdk.testing import TestHost
+
     from model_radar.sdk_plugin import plugin
 
     names = {item.name for item in plugin.extensions if isinstance(item, CliCommand)}

@@ -9,8 +9,8 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from model_radar import surface
 from model_radar import settings as st
+from model_radar import surface
 from model_radar.config import load_config
 from tests import test_page_window as tpw
 from tests.helpers import run_cli
