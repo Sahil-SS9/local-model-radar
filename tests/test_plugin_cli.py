@@ -10,6 +10,7 @@ from unittest import mock
 
 from model_radar import plugin_cli
 from model_radar.net import FetchError
+from tests.helpers import run_cli
 from tests.test_surface import make_page
 from tests.test_x_accounts import Answers, found
 
@@ -25,7 +26,7 @@ class CommandLineTests(unittest.TestCase):
     def run_cli(self, *argv):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = plugin_cli.run(list(argv), data_dir=self.data)
+            code = run_cli(list(argv), data_dir=self.data)
         return code, out.getvalue()
 
     def saved(self):

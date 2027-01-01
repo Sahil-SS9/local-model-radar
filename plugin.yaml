@@ -1,6 +1,6 @@
 name: model-radar
 label: Model Radar
-version: 0.5.1
+version: 0.6.0
 manifest_version: 2
 api_version: 1
 author: Sahil Saghir
@@ -10,11 +10,12 @@ description: >
   what is worth testing: a Model Radar page in Hermes Desktop and the web app, and two tools any chat can use,
   including Hermes Mobile. Reporting only by default.
 tags: [models, local-ai, research, desktop]
-requires_hermes: ">=1.0.5"
+requires_hermes: ">=1.1.0"
 optional_env:          # each read through agent.secret_scope.get_secret; none is required
   - GITHUB_TOKEN        # raises GitHub's anonymous rate limit
   - ARTIFICIAL_ANALYSIS_API_KEY  # adds Artificial Analysis's scores
   - HF_TOKEN            # only for the optional testing downloads
+  - GH_TOKEN            # read when GITHUB_TOKEN is not set
 provides_tools:
   - model_radar_model
   - model_radar_status

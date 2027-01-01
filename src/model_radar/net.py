@@ -1,4 +1,5 @@
 """HTTP fetching for public metadata APIs. GET only; no model files are ever downloaded."""
+import contextlib
 import ipaddress
 import json
 import os
@@ -6,6 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextvars import ContextVar
 
 USER_AGENT = "Mozilla/5.0 (compatible; model-radar/0.1; reporting-only)"
 MAX_BYTES = 8_000_000
@@ -99,25 +101,27 @@ open_following = urllib.request.build_opener(SameHostCredentials).open
 open_local = urllib.request.build_opener(NoRedirects).open
 
 
-def _hermes_get_secret():
-    """Hermes's profile-scoped credential lookup (agent.secret_scope.get_secret, a public plugin surface), which
-    honours the serving profile when one process serves several; None when the radar runs outside Hermes (the daily
-    job as plain python)."""
+_secret_lookup = ContextVar("model_radar_secret_lookup", default=None)
+
+
+@contextlib.contextmanager
+def secrets_from(lookup):
+    """Read credentials with `lookup(name)` for the calls inside: Hermes's profile-scoped lookup."""
+    token = _secret_lookup.set(lookup)
     try:
-        from agent.secret_scope import get_secret
-    except ImportError:
-        return None
-    return get_secret
+        yield
+    finally:
+        _secret_lookup.reset(token)
 
 
 def secret_from_env(name):
     """The value of the credential named `name`, only through Hermes's routes (catalog rule 11): inside Hermes,
-    its profile-scoped lookup, which also covers the profile's own .env and never hands one profile another's key;
-    outside Hermes (the daily job run as plain python), the variables that run was started with. Never read from
-    a file here; returned to the caller only, never logged or stored."""
-    get_secret = _hermes_get_secret()
-    if get_secret is not None:
-        return get_secret(name) or None
+    the profile-scoped lookup the caller set with `secrets_from`, which also covers the profile's own .env and never
+    hands one profile another's key; outside Hermes (the daily job run as plain python), the variables that run was
+    started with. Never read from a file here; returned to the caller only, never logged or stored."""
+    lookup = _secret_lookup.get()
+    if lookup is not None:
+        return lookup(name) or None
     return os.environ.get(name) or None
 
 

@@ -38,6 +38,8 @@ More detail, with a map of the code: [How it works](docs/how-it-works.md).
 
 ### With Hermes
 
+Needs Hermes Agent 1.1.0 or newer.
+
 ```bash
 hermes plugins install https://github.com/Sahil-SS9/local-model-radar.git --enable --yes-deps
 ```
@@ -109,8 +111,11 @@ tests/             the test suite; needs no network
 
 ## Development
 
+The plugin uses the Hermes Python plugin SDK: point `HERMES_SRC` at a hermes-agent checkout (v1.1.0 or newer), or
+run the tests with a Python that has Hermes installed.
+
 ```bash
-python3 -m unittest discover -s tests -t .          # from the repository root
+HERMES_SRC=/path/to/hermes-agent python3 -m unittest discover -s tests -t .   # from the repository root
 hermes plugins validate . && hermes plugins doctor . --ci
 ```
 

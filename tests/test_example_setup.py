@@ -9,10 +9,11 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
-from model_radar import plugin_cli, surface
+from model_radar import surface
 from model_radar import settings as st
 from model_radar.config import load_config
 from tests import test_page_window as tpw
+from tests.helpers import run_cli
 from tests.test_surface import DATA, NOW, make_page
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,7 +132,7 @@ class NoticeSurfacesTests(unittest.TestCase):
     def run_cli(self, *argv):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = plugin_cli.run(list(argv), data_dir=self.data)
+            code = run_cli(list(argv), data_dir=self.data)
         return code, out.getvalue()
 
     def saved(self):

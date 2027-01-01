@@ -9,8 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "page"))
 import build_data
-from model_radar import engines, plugin_cli, recipes, settings
+from model_radar import engines, recipes, settings
 from model_radar.config import load_config
+from tests.helpers import run_cli
 
 
 def build(gpus, title="Example"):
@@ -120,7 +121,7 @@ class ResetMessageTests(unittest.TestCase):
             def run(*args):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
-                    self.assertEqual(plugin_cli.run(list(args), Path(tmp)), 0, out.getvalue())
+                    self.assertEqual(run_cli(list(args), Path(tmp)), 0, out.getvalue())
                 return out.getvalue()
             run("hardware", "set", "my-gpu", "label=RTX 4090", "usable=24", "weights=20")
             self.assertIn("is removed", run("hardware", "reset", "my-gpu"))

@@ -23,6 +23,7 @@ import model_radar
 from model_radar import net, schedule, tester, testing, x_accounts
 from model_radar import settings as st
 from model_radar.config import load_config
+from tests.helpers import run_cli
 from tests.test_plugin_api import FastAPI, TestClient, load_router
 from tests.test_x_collect import Base as XCollectBase
 from tests.test_x_collect import post
@@ -357,13 +358,12 @@ class DamagedFilesTests(StateBase):
         self.assertEqual(x_accounts.label({"status": "not_found", "checked_at": "junk"}), "not found on X")
 
     def test_the_command_line_reports_a_damaged_settings_file(self):
-        from model_radar import plugin_cli
         data = self.state / "data"
         (data / "state").mkdir(parents=True)
         (data / "state" / "settings.json").write_text("{not json")
         out = io.StringIO()
         with redirect_stdout(out):
-            code = plugin_cli.run(["settings"], data)
+            code = run_cli(["settings"], data)
         self.assertEqual(code, 2)
         self.assertIn("settings.json", out.getvalue())
 

@@ -197,7 +197,7 @@ class SecretAndLocalReaderTests(unittest.TestCase):
     def test_outside_hermes_a_key_comes_only_from_the_runs_own_environment(self):
         """A standalone daily run (plain python, no Hermes): the variables the run was started with, and nothing
         read from a file (catalog rule 11: credentials never come from .env files or key files)."""
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(net, "_hermes_get_secret", lambda: None):
+        with tempfile.TemporaryDirectory() as d:
             Path(d, ".env").write_text("TEST_FILE_ONLY=from-file\n")
             with mock.patch.dict(os.environ, {"TEST_PLAIN": "from-env", "HOME": d, "HERMES_HOME": d}):
                 os.environ.pop("TEST_FILE_ONLY", None)
@@ -214,16 +214,14 @@ class SecretAndLocalReaderTests(unittest.TestCase):
             asked.append(name)
             return {"TEST_SWARM_KEY": "scoped"}.get(name, default)
 
-        with mock.patch.object(net, "_hermes_get_secret", lambda: scoped), \
-                mock.patch.dict(os.environ, {"TEST_OTHER": "from-env"}):
+        with net.secrets_from(scoped), mock.patch.dict(os.environ, {"TEST_OTHER": "from-env"}):
             self.assertEqual(net.secret_from_env("TEST_SWARM_KEY"), "scoped")
             self.assertIsNone(net.secret_from_env("TEST_OTHER"))  # not from the process environment
         self.assertEqual(asked, ["TEST_SWARM_KEY", "TEST_OTHER"])
 
     def test_the_github_token_is_a_declared_variable_never_another_tools_login(self):
         """No `gh auth token`: the radar reads only GITHUB_TOKEN or GH_TOKEN through the same lookup."""
-        with mock.patch.object(net, "_hermes_get_secret", lambda: None), \
-                mock.patch.dict(os.environ, {"GH_TOKEN": "gh-env"}, clear=False):
+        with mock.patch.dict(os.environ, {"GH_TOKEN": "gh-env"}, clear=False):
             os.environ.pop("GITHUB_TOKEN", None)
             self.assertEqual(net.github_token_from_env(), "gh-env")
             os.environ.pop("GH_TOKEN", None)

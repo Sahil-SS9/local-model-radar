@@ -6,12 +6,11 @@ import os
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from model_radar import collectors, daily, net, recipes, schedule, x_collect
+from model_radar import collectors, daily, hostenv, net, recipes, schedule, x_collect
 from model_radar import settings as st
 from model_radar import tester as te
 from model_radar.config import load_config
@@ -133,14 +132,11 @@ class ChildEnvironment(unittest.TestCase):
 
 
 class ActiveProfileHome(unittest.TestCase):
-    """Finding 2: the Hermes home is the active profile's (Hermes's own resolver at call time), not HERMES_HOME."""
+    """Finding 2: the Hermes home is the served profile's (the caller's `served_home`), not the launch HERMES_HOME."""
 
-    def test_hermes_home_follows_the_active_profile(self):
+    def test_hermes_home_follows_the_served_profile(self):
         served = Path(tempfile.mkdtemp())
-        fake = types.ModuleType("hermes_constants")
-        fake.get_hermes_home = lambda: served
-        with mock.patch.dict(sys.modules, {"hermes_constants": fake}), \
-                mock.patch.dict(os.environ, {"HERMES_HOME": "/launch/profile-a"}):
+        with mock.patch.dict(os.environ, {"HERMES_HOME": "/launch/profile-a"}), hostenv.served_home(served):
             self.assertEqual(schedule.hermes_home(), served)
 
     def test_status_and_scout_read_the_served_profile(self):
@@ -149,17 +145,13 @@ class ActiveProfileHome(unittest.TestCase):
             (home / "cron").mkdir()
             (home / "cron" / "jobs.json").write_text(json.dumps({"jobs": [
                 {"id": job, "name": schedule.JOB_NAME, "schedule": {"expr": "0 6 * * *"}}]}))
-        fake = types.ModuleType("hermes_constants")
-        fake.get_hermes_home = lambda: served
-        with mock.patch.dict(sys.modules, {"hermes_constants": fake}), \
-                mock.patch.dict(os.environ, {"HERMES_HOME": str(launch)}):
+        with mock.patch.dict(os.environ, {"HERMES_HOME": str(launch)}), hostenv.served_home(served):
             self.assertEqual(schedule.status()["id"], "served")
             path, why = x_collect.scout_output()
             self.assertIn("no X scout job", why)  # read from the served profile's list (it has no scout)
 
     def test_standalone_run_still_uses_hermes_home(self):
-        with mock.patch.dict(sys.modules, {"hermes_constants": None}), \
-                mock.patch.dict(os.environ, {"HERMES_HOME": "/standalone/home"}):
+        with mock.patch.dict(os.environ, {"HERMES_HOME": "/standalone/home"}):
             self.assertEqual(schedule.hermes_home(), Path("/standalone/home"))
 
 

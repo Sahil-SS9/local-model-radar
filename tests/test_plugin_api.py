@@ -4,12 +4,16 @@ import base64
 import importlib.util
 import json
 import os
+import sys
 import tempfile
+import types
 import unittest
 import uuid
 from pathlib import Path
 from unittest import mock
 
+from model_radar import net
+from tests.helpers import run_cli
 from tests.test_surface import make_page
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,7 +118,6 @@ class PluginApiTests(unittest.TestCase):
         self.assertEqual(json.loads(self.settings_file().read_text())["daily_time"], "07:00")
 
     def test_hardware_size_editor_add_edit_reset_and_cli_validation(self):
-        from model_radar import plugin_cli
         from contextlib import redirect_stdout
         from io import StringIO
 
@@ -140,7 +143,7 @@ class PluginApiTests(unittest.TestCase):
             problem, = bad['problems']
             out = StringIO()
             with redirect_stdout(out):
-                code = plugin_cli.run(['hardware', 'set', 'mac', 'weights=17'], Path(self.tmp.name))
+                code = run_cli(['hardware', 'set', 'mac', 'weights=17'], Path(self.tmp.name))
             self.assertEqual(code, 2, out.getvalue())
             self.assertIn(f"{problem['where']}: {problem['message']}", out.getvalue())
             self.assertEqual(self.settings_file().read_bytes(), saved)
@@ -274,6 +277,33 @@ class PluginApiTests(unittest.TestCase):
         sync.assert_called_once_with(phone=True)
         bad = self.client.post("/api/plugins/model-radar/routine", json={"phone": "yes"}).json()
         self.assertFalse(bad["ok"])
+
+
+@unittest.skipIf(FastAPI is None, "FastAPI is not installed")
+class ServedProfileTests(unittest.TestCase):
+    def test_routes_use_the_profile_hermes_is_serving(self):
+        """One dashboard process serves several profiles: each request reads the served one's data and keys."""
+        with tempfile.TemporaryDirectory() as tmp:
+            served = Path(tmp) / "served"
+            make_page(served / "plugin-data" / "model-radar")
+            constants = types.ModuleType("hermes_constants")
+            constants.get_hermes_home = lambda: served
+            scope = types.ModuleType("agent.secret_scope")
+            scope.get_secret = lambda name, default=None: "scoped"
+            app = FastAPI()
+            router = load_router()
+            seen = []
+            router.add_api_route("/probe", lambda: seen.append(net.secret_from_env("ANY_KEY")))
+            app.include_router(router, prefix="/api/plugins/model-radar")
+            env = {k: v for k, v in os.environ.items() if k != "MODEL_RADAR_DATA_DIR"}
+            env["HERMES_HOME"] = str(Path(tmp) / "launch")
+            modules = {"hermes_constants": constants, "agent": types.ModuleType("agent"), "agent.secret_scope": scope}
+            with mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ, env, clear=True):
+                client = TestClient(app)
+                self.assertTrue(client.get("/api/plugins/model-radar/status").json()["ready"])
+                client.get("/api/plugins/model-radar/probe")
+            self.assertEqual(seen, ["scoped"])
+            self.assertFalse((Path(tmp) / "launch").exists())
 
 
 if __name__ == "__main__":

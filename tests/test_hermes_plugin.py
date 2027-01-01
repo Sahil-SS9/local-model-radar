@@ -1,4 +1,4 @@
-"""The plugin's agent half: Hermes calls register(ctx) once; the tools answer in chat on every surface,
+"""The plugin's agent half, as Hermes loads it (sdk_plugin): the tools answer in chat on every surface,
 including Hermes Mobile, which shares the gateway's chats but shows no plugin screens."""
 import json
 import os
@@ -9,20 +9,13 @@ from pathlib import Path
 from unittest import mock
 
 from model_radar import hermes_plugin
+from model_radar.sdk_plugin import plugin
 from tests.test_surface import make_page
 
+from hermes_sdk.commands import CliCommand
+from hermes_sdk.testing import TestHost
+
 ROOT = Path(__file__).resolve().parents[1]
-
-
-class FakeCtx:
-    def __init__(self):
-        self.tools, self.commands = {}, {}
-
-    def register_tool(self, name, toolset, schema, handler, **kwargs):
-        self.tools[name] = {"toolset": toolset, "schema": schema, "handler": handler}
-
-    def register_cli_command(self, name, *args, **kwargs):
-        self.commands[kwargs.get("name", name)] = (args, kwargs)
 
 
 def declared_tools():
@@ -31,17 +24,21 @@ def declared_tools():
     return sorted(line.strip()[2:] for line in block.group(1).splitlines())
 
 
-class RegisterTests(unittest.TestCase):
-    def test_register_adds_exactly_the_tools_plugin_yaml_declares(self):
-        ctx = FakeCtx()
-        hermes_plugin.register(ctx)
-        self.assertEqual(sorted(ctx.tools), declared_tools())
-        self.assertIn("model-radar", ctx.commands)  # hermes model-radar ... (command-line parity)
-        for name, tool in ctx.tools.items():
-            self.assertEqual(tool["schema"]["name"], name)
-            self.assertEqual(tool["toolset"], "model_radar")
-            self.assertTrue(tool["schema"]["description"].strip())
-            self.assertEqual(tool["schema"]["parameters"]["type"], "object")
+class DeclarationTests(unittest.TestCase):
+    def test_declares_exactly_the_tools_plugin_yaml_declares(self):
+        self.assertEqual(plugin.declarations()["provides_tools"], declared_tools())
+        commands = {item.name for item in plugin.extensions if isinstance(item, CliCommand)}
+        self.assertIn("model-radar", commands)  # hermes model-radar ... (command-line parity)
+        for tool in plugin.tools:
+            self.assertEqual(tool.toolset, "model_radar")
+            schema = {"model_radar_status": hermes_plugin.STATUS_SCHEMA,
+                      "model_radar_model": hermes_plugin.MODEL_SCHEMA}[tool.name]
+            self.assertEqual(tool.schema["description"], schema["description"])
+            parameters = tool.schema["parameters"]
+            self.assertEqual(parameters["type"], "object")
+            self.assertEqual(parameters["required"], schema["parameters"].get("required", []))
+            for name, wanted in schema["parameters"]["properties"].items():
+                self.assertEqual({k: parameters["properties"][name][k] for k in wanted}, wanted)
 
     def test_the_plugin_name_matches_everywhere_hermes_reads_it(self):
         """The id must agree in plugin.yaml, the backend manifest and the Desktop half, or ctx.rest 404s."""
@@ -77,15 +74,16 @@ class RegisterTests(unittest.TestCase):
 class ToolTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.ctx = FakeCtx()
-        hermes_plugin.register(self.ctx)
+        self.host = TestHost(plugin)
+        self.host.__enter__()
 
     def tearDown(self):
+        self.host.dispose()
         self.tmp.cleanup()
 
     def call(self, name, args, data_dir):
         with mock.patch.dict(os.environ, {"MODEL_RADAR_DATA_DIR": str(data_dir)}):
-            out = self.ctx.tools[name]["handler"](args, task_id="t1")
+            out = self.host.call_tool(name, args)
         self.assertIsInstance(out, str)
         return json.loads(out)
 

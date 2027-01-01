@@ -1,13 +1,15 @@
-"""The Model Radar plugin's agent half: where the plugin keeps its data, and the tools any chat can call.
+"""The Model Radar plugin's agent half: where the plugin keeps its data, and what its two chat tools answer.
 
-Hermes calls register(ctx) once. The tools work on every surface that shares the gateway's chats, including Hermes
-Mobile, which shows no plugin screens: asking "anything new on the model radar?" from a phone reaches them.
+The tools work on every surface that shares the gateway's chats, including Hermes Mobile, which shows no plugin
+screens: asking "anything new on the model radar?" from a phone reaches them. sdk_plugin declares them to Hermes;
+the MCP server offers the same two to other agents.
 """
 import json
 import os
 from pathlib import Path
 
 from model_radar import surface
+from model_radar.hostenv import hermes_home
 
 PLUGIN_ID = "model-radar"
 TOOLSET = "model_radar"
@@ -46,8 +48,9 @@ def data_dir():
     env = os.environ.get("MODEL_RADAR_DATA_DIR")
     if env:
         return Path(env)
-    from plugins.plugin_storage import plugin_data_dir  # only importable inside Hermes
-    return plugin_data_dir(PLUGIN_ID)
+    folder = hermes_home() / "plugin-data" / PLUGIN_ID  # where the plugin SDK keeps this plugin's data
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def page_dir():
@@ -77,19 +80,19 @@ def x_fetch():
     return Fetcher(pause_s=0.2, timeout=10)
 
 
-def _status(args):
+def _status(args, page=None):
     try:
         limit = min(20, max(1, int(args.get("limit") or 5)))
     except (TypeError, ValueError):
         limit = 5
-    return surface.summary(page_dir(), limit=limit)
+    return surface.summary(page or page_dir(), limit=limit)
 
 
-def _model(args):
+def _model(args, page=None):
     query = str(args.get("query") or "").strip()
     if not query:
         return {"error": "give part of a model's name, for example 'qwen4' or 'glimmer'"}
-    return surface.model_detail(page_dir(), query)
+    return surface.model_detail(page or page_dir(), query)
 
 
 def _json_tool(fn):
@@ -100,11 +103,3 @@ def _json_tool(fn):
         except Exception as exc:  # a damaged data file must not break the chat
             return json.dumps({"error": f"Model Radar could not read its data: {type(exc).__name__}: {exc}"[:300]})
     return handler
-
-
-def register(ctx):
-    from model_radar import plugin_cli
-    ctx.register_tool(name="model_radar_status", toolset=TOOLSET, schema=STATUS_SCHEMA, handler=_json_tool(_status))
-    ctx.register_tool(name="model_radar_model", toolset=TOOLSET, schema=MODEL_SCHEMA, handler=_json_tool(_model))
-    ctx.register_cli_command(name="model-radar", help="Model Radar: status and settings (hermes model-radar --help)",
-                             setup_fn=plugin_cli.setup, handler_fn=plugin_cli.handle)

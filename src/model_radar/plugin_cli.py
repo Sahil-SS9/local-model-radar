@@ -1,8 +1,6 @@
 """`hermes model-radar ...`: Model Radar's status and settings from the command line, through the same checks as the
-plugin's settings page. Hermes calls setup() to build the command and handle() to run it;
-run() is the same thing for tests and rehearsals.
+plugin's settings page. sdk_plugin declares the subcommands and their arguments; each one runs dispatch().
 """
-import argparse
 import sys
 from pathlib import Path
 from datetime import datetime
@@ -20,76 +18,6 @@ HARDWARE_FIELDS = {"label": "label", "usable": "usable_gb", "weights": "weights_
 
 # The preset is memory headroom, not hardware detection; untyped purchases are Other.
 HARDWARE_PRESETS = {8: 6, 16: 12, 24: 20, 32: 26, 48: 40, 64: 54, 128: 108}
-
-
-def setup(parser):
-    subs = parser.add_subparsers(dest="radar_cmd")
-    subs.add_parser("status", help="what is worth testing, how fresh the data is, what each machine serves")
-    subs.add_parser("settings", help="show every setting")
-    p = subs.add_parser("set", help=f"change one setting: {', '.join(st.SIMPLE)}")
-    p.add_argument("key")
-    p.add_argument("value")
-    x = subs.add_parser("x", help="the X accounts to track")
-    xs = x.add_subparsers(dest="x_cmd")
-    xs.add_parser("list", help="list the accounts and whether each was found on X")
-    xs.add_parser("check", help="ask X about every account now (X's public embed lookup; nothing on your account)")
-    xs.add_parser("collect", help="copy the X scout's newest saved posts into the radar now")
-    for name in ("add", "remove"):
-        a = xs.add_parser(name, help=f"{name} accounts (with or without @)" +
-                          ("; each is checked on X first" if name == "add" else ""))
-        a.add_argument("accounts", nargs="+")
-    m = subs.add_parser("machines", help="your machines and their model servers")
-    ms = m.add_subparsers(dest="m_cmd")
-    ms.add_parser("list", help="list the machines")
-    s = ms.add_parser("set", help=f"change a machine: field=value with fields {', '.join(FIELDS)}")
-    s.add_argument("machine")
-    s.add_argument("fields", nargs="+")
-    a = ms.add_parser("add", help="add a machine: label=, box=, type=, purposes=coding:0.6,overall:0.4, optional "
-                                  "model=, server=, key=, budget=")
-    a.add_argument("machine")
-    a.add_argument("fields", nargs="+")
-    for name in ("remove", "restore"):
-        r = ms.add_parser(name, help=f"{name} a machine")
-        r.add_argument("machine")
-    hw = subs.add_parser("hardware", help="your hardware sizes: how much memory each kind of machine has")
-    hs = hw.add_subparsers(dest="h_cmd")
-    hs.add_parser("list", help="list the hardware sizes and which machines use each")
-    hs.add_parser("presets", help="list ready-made memory sizes")
-    hadd = hs.add_parser("add", help="add a preset size: add 16 kind=apple (default: other)")
-    hadd.add_argument("preset")
-    hadd.add_argument("kind", nargs="?", default="kind=other", metavar="kind=KIND")
-    hset = hs.add_parser("set", help=f"set or add a hardware size: {', '.join(HARDWARE_FIELDS)} (sizes in GB; weights "
-                                     "is the room left for model files)")
-    hset.add_argument("size")
-    hset.add_argument("fields", nargs="+")
-    hreset = hs.add_parser("reset", help="drop your change and go back to the shipped size")
-    hreset.add_argument("size")
-    tp = subs.add_parser("testing", help="the testing switch, and running a test (off by default)")
-    ts = tp.add_subparsers(dest="t_cmd")
-    ts.add_parser("status", help="whether testing is on, the running test, recent results, downloads")
-    ts.add_parser("on", help="switch testing on (needs the test machine, server, downloads folder, launch command)")
-    off = ts.add_parser("off", help="switch testing off; during a test, say what happens to it")
-    choice = off.add_mutually_exclusive_group()
-    choice.add_argument("--now", action="store_true", help="stop the running test at once")
-    choice.add_argument("--after", action="store_true", help="let the running test finish, then stop")
-    choice.add_argument("--cancel", action="store_true", help="change nothing; testing stays on")
-    ts.add_parser("run", help="run one test now (tests start only this way; no scheduled job starts one yet)")
-    kp = ts.add_parser("keep", help="keep a download so it is never deleted automatically")
-    kp.add_argument("key")
-    ph = subs.add_parser("phone", help="send the daily summary to the Hermes Mobile app as an alert (or stop)")
-    ph.add_argument("state", choices=("on", "off"))
-
-
-def handle(args):
-    """Hermes's entry point: the plugin's own data folder."""
-    from model_radar import hermes_plugin
-    return dispatch(args, hermes_plugin.data_dir())
-
-
-def run(argv, data_dir):
-    parser = argparse.ArgumentParser(prog="hermes model-radar")
-    setup(parser)
-    return dispatch(parser.parse_args(argv), data_dir)
 
 
 def _problems(problems):

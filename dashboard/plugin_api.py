@@ -11,11 +11,26 @@ _SRC = Path(__file__).resolve().parents[1] / "src"
 if str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
-from fastapi import APIRouter, Body  # noqa: E402
+from fastapi import APIRouter, Body, Depends  # noqa: E402
 
-from model_radar import hermes_plugin, schedule, settings, surface, testing, x_accounts, x_collect  # noqa: E402
+from model_radar import hermes_plugin, hostenv, net, schedule, settings, surface, testing  # noqa: E402
+from model_radar import x_accounts, x_collect  # noqa: E402
 
-router = APIRouter()
+
+async def served_profile():
+    """The dashboard serves any profile from one process: its Hermes home and credential lookup for this request.
+    This file is the plugin's one use of those Hermes resolvers; without Hermes the routes use the environment."""
+    try:
+        from agent.secret_scope import get_secret
+        from hermes_constants import get_hermes_home
+    except ImportError:
+        yield
+        return
+    with hostenv.served_home(get_hermes_home()), net.secrets_from(get_secret):
+        yield
+
+
+router = APIRouter(dependencies=[Depends(served_profile)])
 TESTING_NOTE = ("Testing is switched on or off with the Testing switch, which asks first when a test is running; "
                 "the rest of your changes were saved.")
 

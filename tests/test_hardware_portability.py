@@ -8,9 +8,10 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'page'))
-from model_radar import plugin_cli, settings, surface, testing
+from model_radar import settings, surface, testing
 from model_radar.config import load_config
 from model_radar.sort import classify_model
+from tests.helpers import run_cli
 from tests.test_sort import model
 
 
@@ -25,7 +26,7 @@ class HardwareTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             try:
-                code = plugin_cli.run(['hardware', *args], self.data)
+                code = run_cli(['hardware', *args], self.data)
             except SystemExit as exc:
                 code = exc.code
         return code, out.getvalue()
@@ -109,7 +110,7 @@ class HardwareTests(unittest.TestCase):
         self.assertIn('fits, speed unknown', surface.model_detail(page, 'Example')['found'][0]['why'])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(plugin_cli.run(['status'], self.data), 0)
+            self.assertEqual(run_cli(['status'], self.data), 0)
         self.assertIn('fits, speed unknown', out.getvalue())
 
     def test_cpu_does_not_fit_a_35b_model_in_8_gb(self):
